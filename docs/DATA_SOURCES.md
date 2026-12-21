@@ -8,6 +8,53 @@ All training, validation and test data are clips recorded for this project (deci
 - Manifest: `data/manifests/clips.csv` (`scripts/scaffold_clips_manifest.py`): file name, label, person, location, duration, fps, size, SHA256, role. `demo` clips have role `demo` and are never used for frames.
 - Frames: `scripts/extract_frames.py` writes `data/processed/frames/<split>/<label>/` and `data/manifests/manifest.csv`, using `configs/data.yaml`.
 
+## CAVIAR, INRIA lobby set 1 (downloaded for review; not used for training yet)
+
+- Page: https://homepages.inf.ed.ac.uk/rbf/CAVIARDATA1/ (accessed and downloaded 2026-12-22, about 03:20 IST)
+- Downloaded: the MPEG video and ground-truth XML of 11 clips, using the links on that page (relative links such as `Walk1/Walk1.mpg`, `Walk1/wk1gt.xml`). No JPEG archives. All 11 requested clips had both links. Total 143,563,167 bytes; every file's size matched the server's Content-Length.
+- Stored in `data/raw/caviar/<clip>/` (git-ignored). Videos: MPEG-2, 384x288, 25 fps; all 11 open with OpenCV.
+
+### License (quoted exactly from the page)
+
+> Usability is Creative Commons BY-SA:
+
+The sentence is followed by a badge image (`by-sa.png`) with no link. **No license version is named** on the page (no "2.0", "3.0", "4.0" or link to a specific license text).
+
+The same paragraph says:
+
+> All data is publicly available and on this page they can be downloaded in MPEG2 format or split into JPEGs.
+
+### Required acknowledgement (quoted exactly from the page)
+
+> If you publish results using the data, please acknowledge the data as coming from the EC Funded CAVIAR project/IST 2001 37540, found at URL: http://homepages.inf.ed.ac.uk/rbf/CAVIAR/ .
+
+### Files (SHA256)
+
+| File | Bytes | SHA256 |
+|---|---|---|
+| `Browse1/Browse1.mpg` | 12,405,350 | `fafff382d83c7f091dc47396dee82159fb88c0d951b649b6f17afc2b0a914380` |
+| `Browse1/br1gt.xml` | 1,593,009 | `4970dc26d3302f12d673c6df33d0dc92760016175f8bb4294fc219b0fe62f753` |
+| `Browse2/Browse2.mpg` | 10,005,185 | `c1decc9a72a48133674227cf64ad79adbde5dbd9239c45f1e868056ada9a0851` |
+| `Browse2/br2gt.xml` | 689,282 | `c5755b19aef64f35a08b79f6effb83c1bdcadf446f4a82344296cb201c7d9939` |
+| `Browse3/Browse3.mpg` | 10,503,996 | `0ed6cf6287f4b1fc96174f62d0d42340f597538334e8fd08ddc9fbb0840391ba` |
+| `Browse3/br3gt.xml` | 740,579 | `1a5b603dc2d5342a3451cf6d5bbb0a843f985dd75d0965b933d85c09086c9580` |
+| `Browse4/Browse4.mpg` | 13,152,710 | `7ce2cd82e77ab7e2c572802dbcae57b8be20eff55c2f3de47770185246f37c12` |
+| `Browse4/br4gt.xml` | 704,394 | `f5ea497e9a58faf96362a414085c902a907b1ebef9e81174a76b44f7c57da6ea` |
+| `Browse_WhileWaiting1/Browse_WhileWaiting1.mpg` | 9,033,442 | `7193e2abde457ab12d3ebb56e22f330b0d138116f20194ba0fa7d1929812d1fc` |
+| `Browse_WhileWaiting1/bww1gt.xml` | 950,155 | `63e0be4b155714de18ee2f8866ce4e4df6d72102c41002dc054a3c2cb4b1176d` |
+| `Browse_WhileWaiting2/Browse_WhileWaiting2.mpg` | 21,395,638 | `975324fe121725a0cf74e47acf111ec6d403e46107d5d2742df126a1f3567bd8` |
+| `Browse_WhileWaiting2/bww2gt.xml` | 910,623 | `13d80d8cba1f2ede1d3ab5f5803bde078d1ee03d1c2831f348d4b85d52082fd8` |
+| `Meet_WalkTogether1/Meet_WalkTogether1.mpg` | 8,106,894 | `95969a486f39ffd7a9a0365db070aba89062ae78c021ef1afc7cabff5e9a6452` |
+| `Meet_WalkTogether1/mwt1gt.xml` | 827,799 | `cb8cdb35b04c590503e25a5ef3b9fb96eedb90a9e3af3208caa3cbc35ae63092` |
+| `Meet_WalkTogether2/Meet_WalkTogether2.mpg` | 9,462,698 | `e7ac8ccbc4f268b4da68f6a698f5077a3f74a8f69e9f245f7e3b46443f280a91` |
+| `Meet_WalkTogether2/mwt2gt.xml` | 2,555,894 | `a1d6b0b1daaeb78d573a268ff344e8eb56d9707bfca0c47df489a5d9c7d1a57d` |
+| `Walk1/Walk1.mpg` | 7,208,095 | `a5d6dc7d7def01c1bdaeea8ff620195c148b366e1a52589bf4e46f15b6daa0c2` |
+| `Walk1/wk1gt.xml` | 1,490,491 | `dfcb8135fe46e7fbbcb7616d93f4f16aee040570185227ecd8c81aaa87de06cd` |
+| `Walk2/Walk2.mpg` | 12,312,343 | `b0096abea4a99c67b78d46e37fc5abae7f510b81ff3712911c3295656d3aa8b8` |
+| `Walk2/wk2gt.xml` | 2,791,801 | `56392c137a48482d25a4bbe144aa8297547367b03c5afc0bedc73c9d1bbe9326` |
+| `Walk3/Walk3.mpg` | 15,889,216 | `ff308985f127652527f67675516ca362fd21531c4a24e3fe055fec3fcb78c407` |
+| `Walk3/wk3gt.xml` | 833,573 | `1f7baa1101e0e084d37d4b02457b1a4951647bad423cb78ca74e38b1fff90f9b` |
+
 ## HMDB51 (screened, not used for training)
 
 - Official page: https://serre.lab.brown.edu/hmdb51.html
