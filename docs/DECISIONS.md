@@ -66,3 +66,29 @@ Short log of project decisions: what was decided, why, and the evidence. Newest 
 - Change: model selection moves from the single val split to 5-fold cross-validation on the pooled train+val images (209), with `StratifiedGroupKFold` (seed 42) over the `group` column, so W091 and W109 stay in one fold (`data/manifests/cv_folds.csv`). First diagnostics: logistic regression on frozen MobileNetV3-Large features, on human-annotated keypoint geometry (diagnostic only; not available on video) and on reference baselines (`experiments/cv_diagnostics.md`).
 - `experiments/results.csv` is kept unchanged as the v1 record.
 - The test split was never read, instantiated or evaluated in v1 or in this change; training code keeps refusing it.
+
+## D8. Final model, pre-registered before any test evaluation (2026-12-22, owner-approved)
+
+Written and committed before the final heads were fitted and before any test image was read. Nothing below will be tuned after the test run.
+
+- **Model.** Frozen MobileNetV3-Large backbone (torchvision `IMAGENET1K_V2`, avgpool output, 960-d) plus one linear layer 960 -> 1 giving the logit of "walking".
+- **Fitting.** The linear layer is an L2 logistic regression (class_weight balanced, features standardised with StandardScaler) fitted on all 209 train+val images plus their horizontal flips (418 rows). C is chosen from {1e-4, 1e-3, 1e-2, 0.1, 1, 10} by LogisticRegressionCV: 5-fold StratifiedGroupKFold (seed 42) over the `group` column, scoring log loss. Each flip copy shares its image's group, so it is always in the same fold, and W091/W109 stay together. Known minor simplification: the scaler is fit on all 418 rows before C is chosen. The scaler is then folded into the linear layer (w' = w/sigma, b' = b - sum(w*mu/sigma)) so the saved model is plain PyTorch.
+- **Decision rule.** Threshold 0.5 on P(walking) (logit > 0).
+- **Modes.** Primary: "crop" (person box plus margin, padded to square). Secondary: "full" (whole image padded to square). Both are fitted and both are reported.
+- **No end-to-end fine-tuning.** v1 overfit (D7), and there is no time to cross-validate fine-tuning properly.
+- **Evidence for this choice** (out-of-fold, `experiments/cv_diagnostics.md`, 95% bootstrap CIs):
+
+  | Method | Accuracy | Balanced acc. | ROC AUC |
+  |---|---|---|---|
+  | Frozen features, crop | 0.713 [0.651, 0.770] | 0.706 [0.643, 0.766] | 0.792 [0.731, 0.848] |
+  | Frozen features, full | 0.689 [0.627, 0.751] | 0.687 [0.623, 0.749] | 0.738 [0.669, 0.806] |
+  | Box width/height (1 feature) | 0.660 [0.593, 0.722] | 0.640 [0.573, 0.704] | 0.693 [0.617, 0.762] |
+  | COCO keypoints (diagnostic) | 0.675 [0.612, 0.737] | 0.654 [0.587, 0.718] | 0.704 [0.628, 0.775] |
+  | Always standing | 0.603 [0.536, 0.670] | 0.500 | 0.500 |
+
+- **Test protocol (run once).** The 50 test images (25 standing, 25 walking) are evaluated once with the saved models:
+  1. crop mode with the COCO annotation boxes;
+  2. full mode;
+  3. crop mode with boxes from a person detector (the detector and its box-selection rule are recorded in an addendum before the test run).
+
+  Each is reported with accuracy, balanced accuracy, ROC AUC, per-class recall and the confusion matrix, all with 95% percentile bootstrap CIs (2000 resamples over images, seed 42). Results are also given separately for the umbrella-caption and no-umbrella subsets; these subsets are small (standing 5, walking 8 umbrella images), so their CIs will be wide. Whatever the result, no model, threshold or preprocessing change follows from it.
