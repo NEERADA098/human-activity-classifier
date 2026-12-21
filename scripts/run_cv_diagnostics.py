@@ -1,0 +1,142 @@
+"""Protocol v2 diagnostics (D7): nested 5-fold CV on the 209 train+val images; writes experiments/cv_diagnostics.md.
+
+Rows: always-standing; box width/height; frozen MobileNetV3 features (crop, full; train-time flip copies);
+COCO keypoint features (diagnostic only). Outer folds come from data/manifests/cv_folds.csv. The test split is
+never read. Needs outputs/features/{crop,full}.npz from scripts/extract_features.py.
+
+Usage (from repo root): .venv/bin/python scripts/run_cv_diagnostics.py
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import logging
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from har.coco_dataset import LABELS, load_boxes  # noqa: E402
+from har.cv import CS, bootstrap_ci, load_pool, nested_cv  # noqa: E402
+from har.keypoints import FEATURES, feature_matrix, load_annotations  # noqa: E402
+
+MANIFESTS = ROOT / "data" / "manifests"
+COLUMNS = [("acc", "Accuracy"), ("bal_acc", "Balanced acc."), ("auc", "ROC AUC"), ("recall_standing", "Recall standing"),
+           ("recall_walking", "Recall walking")]
+CM = ["cm_st_st", "cm_st_wa", "cm_wa_st", "cm_wa_wa"]
+MAX_MISSING = 0.20
+log = logging.getLogger("cv_diagnostics")
+
+
+def fmt(t: tuple[float, float, float], digits: int = 3) -> str:
+    return f"{t[0]:.{digits}f} [{t[1]:.{digits}f}, {t[2]:.{digits}f}]"
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--n-boot", type=int, default=2000)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--out", type=Path, default=ROOT / "experiments" / "cv_diagnostics.md")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+    with (MANIFESTS / "cv_folds.csv").open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    pool = {r["coco_id"]: r for r in load_pool(MANIFESTS / "splits.csv")}
+    ids = [r["coco_id"] for r in rows]
+    if set(ids) != set(pool):
+        raise SystemExit("cv_folds.csv does not match the train+val pool")
+    y = np.array([LABELS[r["class"]] for r in rows])
+    groups = np.array([r["group"] for r in rows])
+    fold = np.array([int(r["fold"]) for r in rows])
+    log.info("pool %d images: standing %d, walking %d; folds %s", len(y), (y == 0).sum(), (y == 1).sum(),
+             np.bincount(fold).tolist())
+
+    probs: dict[str, np.ndarray] = {}
+    notes: dict[str, str] = {}
+    probs["Always standing"] = np.zeros(len(y))
+    notes["Always standing"] = "no model; P(walking)=0 for every image (AUC of a constant score is 0.5)"
+
+    boxes = load_boxes([MANIFESTS / "coco_all_candidates.csv", MANIFESTS / "coco_walking_expansion.csv"])
+    X_box = np.array([[boxes[c][2] / boxes[c][3]] for c in ids])
+    probs["Box width/height (1 feature)"], C = nested_cv(X_box, y, groups, fold, seed=args.seed)
+    notes["Box width/height (1 feature)"] = f"chosen C per outer fold {C}"
+
+    for mode in ("crop", "full"):
+        d = np.load(ROOT / "outputs" / "features" / f"{mode}.npz")
+        if d["coco_id"].tolist() != ids or not np.array_equal(d["label"], y):
+            raise SystemExit(f"{mode}.npz rows do not match cv_folds.csv")
+        name = f"MobileNetV3 frozen 960-d, {mode}"
+        probs[name], C = nested_cv(d["X"], y, groups, fold, X_extra=d["X_flip"], seed=args.seed)
+        notes[name] = f"train: unflipped + flipped copies; held-out: unflipped only; chosen C per outer fold {C}"
+
+    anns = load_annotations(ROOT / "data" / "raw" / "coco" / "annotations",
+                            {c: pool[c]["source_split"] for c in ids})
+    X_kp = feature_matrix(anns, ids)
+    missing = np.isnan(X_kp).mean(axis=0)
+    for f_name, m in zip(FEATURES, missing):
+        log.info("keypoint feature %-26s missing %.3f (%d/%d)%s", f_name, m, int(round(m * len(y))), len(y),
+                 "" if m < MAX_MISSING else "  -> dropped (>= 20%)")
+    keep = [i for i, m in enumerate(missing) if m < MAX_MISSING]
+    if keep:
+        name = "COCO keypoints (diagnostic)"
+        probs[name], C = nested_cv(X_kp[:, keep], y, groups, fold, impute=True, seed=args.seed)
+        notes[name] = f"features used: {[FEATURES[i] for i in keep]}; chosen C per outer fold {C}"
+
+    results = {}
+    for name, p in probs.items():
+        results[name] = bootstrap_ci(y, p, n=args.n_boot, seed=args.seed)
+        r = results[name]
+        log.info("%-36s acc %s | bal %s | auc %s | rec st %s wa %s | cm [[%d,%d],[%d,%d]]", name, fmt(r["acc"]),
+                 fmt(r["bal_acc"]), fmt(r["auc"]), fmt(r["recall_standing"]), fmt(r["recall_walking"]),
+                 *(int(r[k][0]) for k in CM))
+        log.info("    %s", notes[name])
+
+    lines = [
+        "# Protocol v2 diagnostics: nested 5-fold cross-validation (train+val pool, 209 images)",
+        "",
+        "Generated by `scripts/run_cv_diagnostics.py`; decision record: docs/DECISIONS.md, D7. "
+        "The test split (50 images) was not read, instantiated or evaluated.",
+        "",
+        f"- Pool: {len(y)} images (standing {(y == 0).sum()}, walking {(y == 1).sum()}). Outer folds: "
+        "`data/manifests/cv_folds.csv`, StratifiedGroupKFold(5, shuffle=True, random_state=42); "
+        "series_W091_W109 stays in one fold.",
+        f"- Model per outer fold: StandardScaler fit on the outer training part only, then LogisticRegressionCV "
+        f"(L2, C in {CS}, class_weight balanced, inner grouped stratified 5-fold, scoring log loss). "
+        "Threshold 0.5 on P(walking).",
+        f"- Every number is out-of-fold (each image predicted by a model that never saw it). Brackets: 95% "
+        f"percentile bootstrap CI, {args.n_boot} resamples over images, seed {args.seed}.",
+        "- Confusion matrix: [[standing→standing, standing→walking], [walking→standing, walking→walking]]; "
+        "per-cell CIs are counts in a resample of the same size.",
+        "",
+        "| Method | " + " | ".join(h for _, h in COLUMNS) + " | Confusion matrix (CI per cell) |",
+        "|---|" + "---|" * (len(COLUMNS) + 1),
+    ]
+    for name, r in results.items():
+        cm = ", ".join(f"{int(r[k][0])} [{int(r[k][1])}, {int(r[k][2])}]" for k in CM)
+        lines.append(f"| {name} | " + " | ".join(fmt(r[k]) for k, _ in COLUMNS) + f" | {cm} |")
+    lines += ["", "## Notes", ""]
+    lines += [f"- **{name}**: {note}" for name, note in notes.items()]
+    lines += [
+        "- **Keypoint row is a diagnostic only.** The keypoints are human-annotated by COCO and are not available on "
+        "video; the row asks whether pose information separates the two labels at all in this data, not what the "
+        "deployed system can achieve.",
+        "- Keypoint definitions (v=2 only; torso = shoulder-midpoint to hip-midpoint; leg = hip-midpoint to "
+        "ankle-midpoint; vertical gaps normalised by box height, averaged over sides where both points exist) are "
+        "in `src/har/keypoints.py`. Missing rate per feature over the 209 images:",
+        "",
+        "| Keypoint feature | Missing | Used (<20% missing) |",
+        "|---|---|---|",
+    ]
+    lines += [f"| {f_name} | {m:.3f} ({int(round(m * len(y)))}/{len(y)}) | {'yes' if m < MAX_MISSING else 'no'} |"
+              for f_name, m in zip(FEATURES, missing)]
+    lines += ["", "Missing values are imputed with the median of the outer training part.", ""]
+    args.out.write_text("\n".join(lines))
+    log.info("wrote %s", args.out.resolve().relative_to(ROOT))
+
+
+if __name__ == "__main__":
+    main()
