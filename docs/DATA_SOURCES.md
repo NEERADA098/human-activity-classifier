@@ -1,10 +1,10 @@
 # Data sources
 
-## HMDB51 (planned: classes `stand` and `walk` only)
+## HMDB51 (class `walk`; `stand` rejected; Standing candidates under screening)
 
 - Official page: https://serre.lab.brown.edu/hmdb51.html
 - Accessed: 2026-12-22
-- Status: **not downloaded yet.** No file from HMDB51 is in this repository.
+- Status: selected clips fetched locally into `data/raw/hmdb51/` (git-ignored); listed with checksums in `data/manifests/raw_files.csv`. No HMDB51 clip or frame is committed to this repository.
 
 ### Usage decision (project owner, 2026-12-22)
 
@@ -80,7 +80,18 @@ These are secondary sources, recorded for transparency. The owner decides how to
 
 ### Class names
 
-The official page lists "stand up" and "walk" under "General body movements". There is no class named "stand" on the page. The "stand up" class is the action of getting up. It may not show a person standing still. To be checked on real clips after download.
+The official page lists "stand up" and "walk" under "General body movements". There is no class named "stand" on the page. The "stand up" class is the action of getting up. It may not show a person standing still.
+
+### Finding: HMDB51 `stand` is rejected as the Standing class (owner decision, 2026-12-22)
+
+The `stand` folder is the "stand up" action: people rising, crouching or sitting. It is **not** used as the Standing class.
+
+Evidence: visual check grids made by `scripts/make_check_grids.py` (middle frame of 30 random clips per class, seed 42), reviewed by the owner on 22 Dec 2026. The images contain HMDB51 frames, so they are kept locally and not committed.
+
+- `outputs/figures/stand_check.png`: at most 2-3 of 30 middle frames show static standing.
+- `outputs/figures/walk_check.png`: roughly half of 30 middle frames clearly show walking. The rest show a standing, turning or unclear person.
+
+Next step: screen other classes where the person is upright with legs planted (wave, clap, turn, talk, shake_hands, smoke) as Standing candidates.
 
 ### Download links (checked 2026-12-22)
 
