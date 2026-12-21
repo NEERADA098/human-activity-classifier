@@ -8,6 +8,17 @@
 - Weights metadata from torchvision: ImageNet-1K acc@1 75.274, acc@5 92.566; 5,483,032 parameters; recipe https://github.com/pytorch/vision/issues/3995#new-recipe-with-reg-tuning .
 - Licence: torchvision is distributed under the **BSD 3-Clause License** (`LICENSE` in the installed `torchvision-0.29.2.dist-info`, "Copyright (c) Soumith Chintala 2016"; package metadata `License: BSD`). The package metadata contains no separate licence statement for the pretrained weights file; the weights were trained on ImageNet-1K, whose own terms of access are not recorded here.
 
+## Model weights: person detector Faster R-CNN MobileNetV3-Large 320 FPN (COCO), via torchvision
+
+- Chosen by the pre-declared rule in `docs/DECISIONS.md` (D8 addendum); comparison in `experiments/detector_comparison.md`. Used only to find the person box in crop mode.
+- Weights enum: `torchvision.models.detection.FasterRCNN_MobileNet_V3_Large_320_FPN_Weights.COCO_V1` (the default for this model in torchvision 0.29.2).
+- File: `fasterrcnn_mobilenet_v3_large_320_fpn-907ea3f9.pth`, downloaded by torchvision on 2026-12-22 from https://download.pytorch.org/models/fasterrcnn_mobilenet_v3_large_320_fpn-907ea3f9.pth into the torch hub cache (outside the repository; not committed).
+- Size 77,844,807 bytes; SHA256 `907ea3f91ff92242bc1baea8049276a3e76bca48ce7560bd268cc029f37977b5` (its first 8 hex digits match the file name).
+- Weights metadata from torchvision: COCO-val2017 box mAP 22.8; 19,386,354 parameters.
+- Training data: COCO train2017. It contains 206 of our 209 train+val images and 49 of our 50 test images, so its boxes on our images are optimistic (D8 addendum caveat).
+- Licence: torchvision, **BSD 3-Clause License** (as above). The package metadata has no separate licence statement for this weights file. COCO terms are recorded below.
+- The other two candidates (`ssdlite320_mobilenet_v3_large`, `fasterrcnn_mobilenet_v3_large_fpn`) were downloaded to the same cache for the comparison only; their SHA256 values are in `experiments/detector_comparison.md`.
+
 ## MS COCO 2017 (primary data, decision D5)
 
 - Official site: https://cocodataset.org/ . Download page content: https://cocodataset.org/dataset/download.htm ; terms page content: https://cocodataset.org/dataset/termsofuse.htm (both fetched 2026-12-22).
