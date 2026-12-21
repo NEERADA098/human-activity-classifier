@@ -1,5 +1,13 @@
 # Data sources
 
+## Model weights: MobileNetV3-Large (ImageNet), via torchvision
+
+- Weights enum: `torchvision.models.MobileNet_V3_Large_Weights.IMAGENET1K_V2` (this is `MobileNet_V3_Large_Weights.DEFAULT` in torchvision 0.29.2, torch 2.16.0).
+- File: `mobilenet_v3_large-5c1a4163.pth`, downloaded by torchvision on 2026-12-22 from https://download.pytorch.org/models/mobilenet_v3_large-5c1a4163.pth into the torch hub cache (outside the repository; not committed).
+- Size 22,132,113 bytes; SHA256 `5c1a416349c4cf298f2a6a5e2600ed0ee55e604713578f5e74e6bc8bcaef7997` (its first 8 hex digits match the `5c1a4163` in the file name).
+- Weights metadata from torchvision: ImageNet-1K acc@1 75.274, acc@5 92.566; 5,483,032 parameters; recipe https://github.com/pytorch/vision/issues/3995#new-recipe-with-reg-tuning .
+- Licence: torchvision is distributed under the **BSD 3-Clause License** (`LICENSE` in the installed `torchvision-0.29.2.dist-info`, "Copyright (c) Soumith Chintala 2016"; package metadata `License: BSD`). The package metadata contains no separate licence statement for the pretrained weights file; the weights were trained on ImageNet-1K, whose own terms of access are not recorded here.
+
 ## MS COCO 2017 (primary data, decision D5)
 
 - Official site: https://cocodataset.org/ . Download page content: https://cocodataset.org/dataset/download.htm ; terms page content: https://cocodataset.org/dataset/termsofuse.htm (both fetched 2026-12-22).
