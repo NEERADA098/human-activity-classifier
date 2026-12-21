@@ -107,7 +107,7 @@ def predict(model: nn.Module, loader: DataLoader, criterion: nn.Module,
 
 def classification_metrics(labels: np.ndarray, probs: np.ndarray, threshold: float) -> dict[str, object]:
     pred = (probs > threshold).astype(int)
-    p, r, f, _ = precision_recall_fscore_support(labels, pred, labels=[0, 1], zero_division=0)
+    p, r, f, _ = precision_recall_fscore_support(labels, pred, labels=[0, 1], average=None, zero_division=0)
     cm = confusion_matrix(labels, pred, labels=[0, 1])
     return {
         "acc": float((pred == labels).mean()),
