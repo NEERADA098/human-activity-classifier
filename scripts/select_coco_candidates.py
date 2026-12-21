@@ -8,8 +8,12 @@ Caption rule (case-insensitive, captions split into words):
   STANDING: >= 2 captions with a standing word, no caption with a STANDING exclusion.
   WALKING:  >= 2 captions with a walking word, no caption with a WALKING exclusion.
 Images that qualify for both classes are dropped and reported.
+--min-positive, --extra-exclude, --classes and --splits change the rule for expansion runs.
 
-Usage (from repo root): .venv/bin/python scripts/select_coco_candidates.py
+Usage (from repo root):
+    .venv/bin/python scripts/select_coco_candidates.py
+    .venv/bin/python scripts/select_coco_candidates.py --classes walking --splits train2017 --min-positive 1 \
+        --extra-exclude umbrella --out data/manifests/coco_walking_expansion.csv
 Output (git-ignored): data/manifests/coco_all_candidates.csv (every candidate, input to fetch_coco_candidates.py)
 """
 from __future__ import annotations
@@ -54,12 +58,14 @@ def has_excluded(caption_words: list[str], terms: list[str], prefix: bool) -> bo
     return any(w in terms for w in caption_words)
 
 
-def classify(captions: list[str], prefix: bool = True) -> set[str]:
+def classify(captions: list[str], prefix: bool = True, min_positive: int = 2,
+             extra_exclude: list[str] | None = None) -> set[str]:
     tokenized = [words(c) for c in captions]
     out = set()
     for cls, pos in POSITIVE.items():
         n_pos = sum(any(w in pos for w in ws) for ws in tokenized)
-        if n_pos >= 2 and not any(has_excluded(ws, EXCLUDE[cls], prefix) for ws in tokenized):
+        excluded = EXCLUDE[cls] + (extra_exclude or [])
+        if n_pos >= min_positive and not any(has_excluded(ws, excluded, prefix) for ws in tokenized):
             out.add(cls)
     return out
 
@@ -96,11 +102,17 @@ def single_person_images(split: str) -> tuple[dict[int, dict], dict[int, dict], 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "manifests" / "coco_all_candidates.csv")
+    ap.add_argument("--classes", nargs="+", default=list(POSITIVE), choices=list(POSITIVE))
+    ap.add_argument("--splits", nargs="+", default=list(SPLITS), choices=list(SPLITS))
+    ap.add_argument("--min-positive", type=int, default=2, help="captions that must contain a positive word")
+    ap.add_argument("--extra-exclude", nargs="*", default=[], help="extra exclusion words for every class")
     args = ap.parse_args(argv)
+    log.info("rule: classes=%s splits=%s min_positive=%d extra_exclude=%s", args.classes, args.splits,
+             args.min_positive, args.extra_exclude)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     rows: list[dict[str, object]] = []
-    for split in SPLITS:
+    for split in args.splits:
         images, kept, steps = single_person_images(split)
         caps: dict[int, list[str]] = defaultdict(list)
         for c in json.loads((ANN / f"captions_{split}.json").read_text())["annotations"]:
@@ -110,12 +122,12 @@ def main(argv: list[str] | None = None) -> None:
         literal: Counter[str] = Counter()
         both = 0
         for img_id, ann in sorted(kept.items()):
-            classes = classify(caps[img_id])
-            literal.update(classify(caps[img_id], prefix=False))
+            classes = classify(caps[img_id], True, args.min_positive, args.extra_exclude)
+            literal.update(classify(caps[img_id], False, args.min_positive, args.extra_exclude))
             if len(classes) > 1:
                 both += 1
                 continue
-            for cls in classes:
+            for cls in classes & set(args.classes):
                 per_class[cls] += 1
                 im = images[img_id]
                 rows.append({"coco_id": img_id, "class": cls, "source_split": split, "license_id": im["license"],
@@ -128,10 +140,10 @@ def main(argv: list[str] | None = None) -> None:
         log.info("%s for comparison, whole-word exclusions instead of prefix: %s", split, dict(literal))
 
     log.info("\n== Candidates per class and source split")
-    for cls in POSITIVE:
-        log.info("%-9s %s", cls, {s: sum(r["class"] == cls and r["source_split"] == s for r in rows) for s in SPLITS})
+    for cls in args.classes:
+        log.info("%-9s %s", cls, {s: sum(r["class"] == cls and r["source_split"] == s for r in rows) for s in args.splits})
     log.info("\n== Candidates per class and license id (all splits)")
-    for cls in POSITIVE:
+    for cls in args.classes:
         lic = Counter(int(r["license_id"]) for r in rows if r["class"] == cls)  # type: ignore[call-overload]
         log.info("%-9s %s", cls, dict(sorted(lic.items())))
     args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -139,7 +151,7 @@ def main(argv: list[str] | None = None) -> None:
         w = csv.DictWriter(f, fieldnames=COLUMNS)
         w.writeheader()
         w.writerows(rows)
-    log.info("wrote %s (%d rows)", args.out.relative_to(ROOT), len(rows))
+    log.info("wrote %s (%d rows)", args.out.resolve().relative_to(ROOT), len(rows))
 
 
 if __name__ == "__main__":

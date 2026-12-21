@@ -5,7 +5,12 @@ in total, sampled with --seed. Sizes are checked with HEAD requests first; if th
 train2017 images are dropped (evenly across classes) until it fits. Each image is verified to decode with
 OpenCV at the size listed in the annotations.
 
-Usage (from repo root): .venv/bin/python scripts/fetch_coco_candidates.py
+--append skips images already listed in --out and adds the new rows to it instead of overwriting.
+
+Usage (from repo root):
+    .venv/bin/python scripts/fetch_coco_candidates.py
+    .venv/bin/python scripts/fetch_coco_candidates.py --candidates data/manifests/coco_walking_expansion.csv \
+        --append --per-class 120 --val-per-class 0 --max-mb 30
 Outputs (git-ignored): data/raw/coco/<class>/<file_name>, data/manifests/coco_candidates.csv
 """
 from __future__ import annotations
@@ -56,11 +61,21 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--min-free-gib", type=float, default=3.0)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--append", action="store_true", help="skip ids already in --out and append new rows to it")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     with args.candidates.open(newline="") as f:
         cands = list(csv.DictReader(f))
+    existing: list[dict[str, str]] = []
+    if args.append and args.out.exists():
+        with args.out.open(newline="") as f:
+            existing = list(csv.DictReader(f))
+        have = {r["coco_id"] for r in existing}
+        before = len(cands)
+        cands = [c for c in cands if c["coco_id"] not in have]
+        log.info("append: %d rows already in %s; %d of %d candidates are new", len(existing), args.out.name,
+                 len(cands), before)
     rng = random.Random(args.seed)
     chosen_val: list[dict[str, str]] = []
     train_queue: dict[str, list[dict[str, str]]] = {}
@@ -108,14 +123,14 @@ def main(argv: list[str] | None = None) -> None:
     with args.out.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=COLUMNS)
         w.writeheader()
-        w.writerows(rows)
+        w.writerows(existing + rows)  # existing rows first, unchanged order
     log.info("downloaded %d images (%.1f MB), all decode at the annotated size", len(rows),
              sum((RAW / c["class"] / c["file_name"]).stat().st_size for c in chosen) / 1e6)
     log.info("per class and source split: %s", dict(Counter((str(r["class"]), str(r["source_split"])) for r in rows)))
     log.info("per class and license id: %s",
              {cls: dict(sorted(Counter(int(str(r["license_id"])) for r in rows if r["class"] == cls).items()))
               for cls in sorted(train_queue)})
-    log.info("wrote %s", args.out.relative_to(ROOT))
+    log.info("wrote %s (%d existing + %d new rows)", args.out.resolve().relative_to(ROOT), len(existing), len(rows))
 
 
 if __name__ == "__main__":
