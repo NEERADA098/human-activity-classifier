@@ -1,4 +1,7 @@
-"""PyTorch Dataset over data/manifests/splits.csv. Images are only opened in __getitem__, never in __init__."""
+"""PyTorch Dataset over data/manifests/splits.csv. Images are only opened in __getitem__, never in __init__.
+
+Augmentation runs only for split "train" with augment=True; val and test always use the deterministic pipeline.
+"""
 from __future__ import annotations
 
 import csv
@@ -9,7 +12,8 @@ import torch
 from PIL import Image
 from torch.utils.data import Dataset
 
-from har.preprocess import Mode, preprocess
+from har.augment import Augmenter
+from har.preprocess import Mode, prepare, to_normalized_tensor
 
 LABELS = {"standing": 0, "walking": 1}
 SPLITS = ("train", "val", "test")
@@ -30,15 +34,17 @@ class CocoStillDataset(Dataset[tuple[torch.Tensor, int, str]]):
     """Returns (tensor [3, 224, 224], label 0=standing / 1=walking, coco_id) for one split."""
 
     def __init__(self, splits_csv: Path, split: str, image_root: Path, mode: Mode = "crop",
-                 box_csvs: Sequence[Path] = ()) -> None:
+                 box_csvs: Sequence[Path] = (), augment: bool = False, seed: int = 42) -> None:
         if split not in SPLITS:
             raise ValueError(f"split must be one of {SPLITS}")
         with splits_csv.open(newline="") as f:
             self.rows = [r for r in csv.DictReader(f) if r["split"] == split]
         self.image_root = image_root
         self.mode = mode
-        self.boxes = load_boxes(box_csvs) if mode == "crop" else {}
-        missing = [r["coco_id"] for r in self.rows if mode == "crop" and r["coco_id"] not in self.boxes]
+        self.augmenter = Augmenter(seed) if augment and split == "train" else None
+        needs_box = mode in ("crop", "crop_square")
+        self.boxes = load_boxes(box_csvs) if needs_box else {}
+        missing = [r["coco_id"] for r in self.rows if needs_box and r["coco_id"] not in self.boxes]
         if missing:
             raise ValueError(f"no box for {len(missing)} images, e.g. {missing[:3]}")
 
@@ -52,5 +58,7 @@ class CocoStillDataset(Dataset[tuple[torch.Tensor, int, str]]):
     def __getitem__(self, i: int) -> tuple[torch.Tensor, int, str]:
         r = self.rows[i]
         with Image.open(self.path(i)) as img:
-            x = preprocess(img, self.boxes.get(r["coco_id"]), self.mode)
-        return x, LABELS[r["class"]], r["coco_id"]
+            small = prepare(img, self.boxes.get(r["coco_id"]), self.mode)
+        if self.augmenter is not None:
+            small = self.augmenter(small)
+        return to_normalized_tensor(small), LABELS[r["class"]], r["coco_id"]
