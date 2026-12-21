@@ -23,3 +23,7 @@ outputs/figures/*_check.png
 outputs/figures/*_sheet*.png
 outputs/frames/
 outputs/candidates/
+
+# Own-clip manifests may contain person names; decide at the end whether to commit coded versions (p01).
+data/manifests/clips.csv
+data/manifests/manifest.csv
