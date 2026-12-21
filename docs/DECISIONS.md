@@ -24,3 +24,17 @@ Short log of project decisions: what was decided, why, and the evidence. Newest 
 - Within each split, the larger class is evenly subsampled to the size of the smaller class.
 - Near-duplicate frames across splits are checked with a perceptual hash.
 - The test set is used once, at the very end.
+
+## D4. CAVIAR is rejected (2026-12-22)
+
+- Decision: CAVIAR (INRIA lobby set 1) is not used.
+- Why, from `scripts/inspect_caviar_xml.py` on the 11 downloaded clips and the owner's review of `outputs/candidates/caviar_movement_sheet.png`:
+  - People are tiny: median person box height 23 px (frames are 384x288); 5,917 of 15,243 boxes are under 20 px.
+  - The camera is a top-down, wide-angle view, unlike upright eye-level images.
+  - The `movement` labels are `walking` / `inactive` / `active`, not standing vs walking.
+
+## D5. Primary data: MS COCO 2017 still images (2026-12-22)
+
+- Decision: the primary data are MS COCO 2017 still images, selected by person keypoints plus caption agreement (`scripts/select_coco_candidates.py`), with human review of every label.
+- Use: research/educational only. No COCO image is redistributed (not committed, not published). The license id of every image is recorded in `data/manifests/coco_candidates.csv` (git-ignored).
+- Supersedes D2's "self-recorded clips are the primary dataset"; the own-clip pipeline is kept.
