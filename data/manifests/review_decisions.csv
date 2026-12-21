@@ -132,6 +132,54 @@ W130,walking,keep,claude-first-pass,,295478
 W131,walking,keep,claude-first-pass,,333745
 W132,walking,keep,claude-first-pass,,402774
 W133,walking,keep,claude-first-pass,,520832
+W134,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",1330
+W135,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",10581
+W136,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",16660
+W137,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",20698
+W138,walking,maybe,claude-first-pass,first-pass maybe; excluded from selection for now,27207
+W139,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",28257
+W140,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",30066
+W141,walking,keep,claude-first-pass,,36881
+W142,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",45685
+W143,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",53591
+W144,walking,keep,claude-first-pass,,64809
+W145,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",134551
+W146,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",174605
+W147,walking,maybe,claude-first-pass,first-pass maybe; excluded from selection for now,179405
+W148,walking,keep,claude-first-pass,,193023
+W149,walking,keep,claude-first-pass,,196108
+W150,walking,keep,claude-first-pass,,223082
+W151,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",236397
+W152,walking,keep,claude-first-pass,,237881
+W153,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",249139
+W154,walking,keep,claude-first-pass,,255093
+W155,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",257351
+W156,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",273889
+W157,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",287474
+W158,walking,keep,claude-first-pass,,305117
+W159,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",329661
+W160,walking,keep,claude-first-pass,,335744
+W161,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",341206
+W162,walking,keep,claude-first-pass,,344794
+W163,walking,keep,claude-first-pass,,375063
+W164,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",384924
+W165,walking,maybe,claude-first-pass,first-pass maybe; excluded from selection for now,403915
+W166,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",412687
+W167,walking,keep,claude-first-pass,,430341
+W168,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",431201
+W169,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",435141
+W170,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",447009
+W171,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",459258
+W172,walking,keep,claude-first-pass,,468083
+W173,walking,keep,claude-first-pass,,494678
+W174,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",518730
+W175,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",520378
+W176,walking,keep,claude-first-pass,,542510
+W177,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",542755
+W178,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",543692
+W179,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",555217
+W180,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",567240
+W181,walking,reject,claude-first-pass,"first-pass reject: action, not walking, or cropped legs",568009
 S001,standing,keep,claude-first-pass,,2602
 S002,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",9202
 S003,standing,keep,claude-first-pass,,13921
@@ -300,78 +348,78 @@ S165,standing,keep,claude-first-pass,,351480
 S166,standing,keep,claude-first-pass,,351729
 S167,standing,keep,claude-first-pass,,355875
 S168,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",358884
-S169,standing,unreviewed,,,364372
-S170,standing,unreviewed,,,369446
-S171,standing,unreviewed,,,372535
-S172,standing,unreviewed,,,375801
-S173,standing,unreviewed,,,376701
-S174,standing,unreviewed,,,378894
-S175,standing,unreviewed,,,378929
-S176,standing,unreviewed,,,381544
-S177,standing,unreviewed,,,381908
-S178,standing,unreviewed,,,382423
-S179,standing,unreviewed,,,382797
-S180,standing,unreviewed,,,382848
-S181,standing,unreviewed,,,388753
-S182,standing,unreviewed,,,393593
-S183,standing,unreviewed,,,394151
-S184,standing,unreviewed,,,397094
-S185,standing,unreviewed,,,398406
-S186,standing,unreviewed,,,398938
-S187,standing,unreviewed,,,404403
-S188,standing,unreviewed,,,410191
-S189,standing,unreviewed,,,410283
-S190,standing,unreviewed,,,411913
-S191,standing,unreviewed,,,412510
-S192,standing,unreviewed,,,413291
-S193,standing,unreviewed,,,414228
-S194,standing,unreviewed,,,423355
-S195,standing,unreviewed,,,426700
-S196,standing,unreviewed,,,427476
-S197,standing,unreviewed,,,430167
-S198,standing,unreviewed,,,433041
-S199,standing,unreviewed,,,435414
-S200,standing,unreviewed,,,435986
-S201,standing,unreviewed,,,436809
-S202,standing,unreviewed,,,437282
-S203,standing,unreviewed,,,438527
-S204,standing,unreviewed,,,439506
-S205,standing,unreviewed,,,444636
-S206,standing,unreviewed,,,444719
-S207,standing,unreviewed,,,448530
-S208,standing,unreviewed,,,450478
-S209,standing,unreviewed,,,451352
-S210,standing,unreviewed,,,454436
-S211,standing,unreviewed,,,456572
-S212,standing,unreviewed,,,458672
-S213,standing,unreviewed,,,459680
-S214,standing,unreviewed,,,462710
-S215,standing,unreviewed,,,463836
-S216,standing,unreviewed,,,464298
-S217,standing,unreviewed,,,467256
-S218,standing,unreviewed,,,467745
-S219,standing,unreviewed,,,470871
-S220,standing,unreviewed,,,474353
-S221,standing,unreviewed,,,474387
-S222,standing,unreviewed,,,475856
-S223,standing,unreviewed,,,480411
-S224,standing,unreviewed,,,480599
-S225,standing,unreviewed,,,480682
-S226,standing,unreviewed,,,482160
-S227,standing,unreviewed,,,482848
-S228,standing,unreviewed,,,483381
-S229,standing,unreviewed,,,484060
-S230,standing,unreviewed,,,485947
-S231,standing,unreviewed,,,490306
-S232,standing,unreviewed,,,492323
-S233,standing,unreviewed,,,492677
-S234,standing,unreviewed,,,494125
-S235,standing,unreviewed,,,497402
-S236,standing,unreviewed,,,498687
-S237,standing,unreviewed,,,499920
-S238,standing,unreviewed,,,501696
-S239,standing,unreviewed,,,503536
-S240,standing,unreviewed,,,503963
+S169,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",364372
+S170,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",369446
+S171,standing,keep,claude-first-pass,,372535
+S172,standing,keep,claude-first-pass,,375801
+S173,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",376701
+S174,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",378894
+S175,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",378929
+S176,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",381544
+S177,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",381908
+S178,standing,keep,claude-first-pass,,382423
+S179,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",382797
+S180,standing,keep,claude-first-pass,,382848
+S181,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",388753
+S182,standing,keep,claude-first-pass,,393593
+S183,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",394151
+S184,standing,keep,claude-first-pass,,397094
+S185,standing,keep,claude-first-pass,,398406
+S186,standing,keep,claude-first-pass,,398938
+S187,standing,keep,claude-first-pass,,404403
+S188,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",410191
+S189,standing,keep,claude-first-pass,,410283
+S190,standing,keep,claude-first-pass,,411913
+S191,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",412510
+S192,standing,keep,claude-first-pass,,413291
+S193,standing,keep,claude-first-pass,,414228
+S194,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",423355
+S195,standing,keep,claude-first-pass,,426700
+S196,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",427476
+S197,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",430167
+S198,standing,keep,claude-first-pass,,433041
+S199,standing,keep,claude-first-pass,,435414
+S200,standing,keep,claude-first-pass,,435986
+S201,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",436809
+S202,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",437282
+S203,standing,keep,claude-first-pass,,438527
+S204,standing,keep,claude-first-pass,,439506
+S205,standing,keep,claude-first-pass,,444636
+S206,standing,keep,claude-first-pass,,444719
+S207,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",448530
+S208,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",450478
+S209,standing,keep,claude-first-pass,,451352
+S210,standing,keep,claude-first-pass,,454436
+S211,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",456572
+S212,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",458672
+S213,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",459680
+S214,standing,keep,claude-first-pass,,462710
+S215,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",463836
+S216,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",464298
+S217,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",467256
+S218,standing,keep,claude-first-pass,,467745
+S219,standing,keep,claude-first-pass,,470871
+S220,standing,keep,claude-first-pass,,474353
+S221,standing,keep,claude-first-pass,,474387
+S222,standing,keep,claude-first-pass,,475856
+S223,standing,keep,claude-first-pass,,480411
+S224,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",480599
+S225,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",480682
+S226,standing,keep,claude-first-pass,,482160
+S227,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",482848
+S228,standing,keep,claude-first-pass,,483381
+S229,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",484060
+S230,standing,keep,claude-first-pass,,485947
+S231,standing,keep,claude-first-pass,,490306
+S232,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",492323
+S233,standing,keep,claude-first-pass,,492677
+S234,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",494125
+S235,standing,keep,claude-first-pass,,497402
+S236,standing,keep,claude-first-pass,,498687
+S237,standing,keep,claude-first-pass,,499920
+S238,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",501696
+S239,standing,reject,claude-first-pass,"first-pass reject; per-item reason not itemized (one of: not a standing/walking person, legs only or cropped, silhouette or too dark, inappropriate setting)",503536
+S240,standing,keep,claude-first-pass,,503963
 S241,standing,unreviewed,,,503991
 S242,standing,unreviewed,,,509192
 S243,standing,unreviewed,,,509590
