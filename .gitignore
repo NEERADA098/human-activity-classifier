@@ -30,3 +30,4 @@ data/manifests/manifest.csv
 
 # COCO candidate lists: image ids, URLs and captions of third-party images; not committed.
 data/manifests/coco_*.csv
+outputs/figures/curves_*.png
