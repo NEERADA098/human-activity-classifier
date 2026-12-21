@@ -112,3 +112,19 @@ Committed before any detector was downloaded, run or compared.
   - weights file size and SHA256;
   - label flip rate: the share of images whose final crop-model label changes when the annotated box is replaced by the prominent-person box. This is a sensitivity measure on training images, not an accuracy estimate.
 - **Caveat:** these detectors were trained on COCO train2017, which contains 206 of the 209 pool images and most of the test images. Their boxes on our images are therefore optimistic compared with unseen video, so the "crop with detector boxes" test number measures box sensitivity, not deployment performance.
+
+## D9. HMDB51 "walk" clips as a video-domain diagnostic only (2026-12-22, owner-approved)
+
+Committed before the diagnostic was run. No model, threshold or preprocessing change follows from it.
+
+- **Scope.** HMDB51 `walk` clips (local, git-ignored, research use only; see `docs/DATA_SOURCES.md`) are used only as a video-domain diagnostic. They are never used for training, validation or test, and no frame is committed.
+- **What it can measure.** The clips contain only walking, so they estimate how often walking is recognised on video (the walking rate, i.e. recall for walking). They cannot estimate accuracy, because there are no standing clips and so no false-walking rate.
+- **Sample.**
+  - 60 clips, drawn with `random.Random(42).sample` from the sorted list of `data/raw/hmdb51/walk/*.avi` (548 clips).
+  - Every 5th frame (frame indices 0, 5, 10, ...).
+  - Each sampled frame is classified on its own: no smoothing, threshold 0.5.
+- **Models.** The final models from D8:
+  - crop mode, with person boxes from the chosen detector (D8 addendum; prominent-person policy, score >= 0.5);
+  - full mode.
+- **Known limitation.** Some clips show several people, or a walker who is partly hidden or partly outside the frame. The prominent person is then not necessarily the walker, which lowers the walking rate for reasons unrelated to pose.
+- **Resolution sensitivity (same step).** Measured on the 209 train+val images only: each image is shrunk so that the annotated person box is about 100 px tall, then classified again. This is a sensitivity measure, not an accuracy estimate.
