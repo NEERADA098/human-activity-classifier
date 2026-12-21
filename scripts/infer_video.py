@@ -1,0 +1,63 @@
+"""Annotate a video with STANDING / WALKING using the final model (docs/DECISIONS.md, D8).
+
+crop mode: person detector (fasterrcnn_mobilenet_v3_large_320_fpn, chosen in the D8 addendum) -> prominent person
+-> training crop (15% margin, pad to square, 224, ImageNet normalisation) -> classifier. full mode: whole frame,
+no detector. P(walking) is smoothed with an exponential moving average over about --smooth frames; when no person
+is found the frame shows NO PERSON and the smoothing restarts.
+
+Usage (from repo root):
+  .venv/bin/python scripts/infer_video.py --video clip.mp4 --output outputs/videos/clip_annotated.mp4
+  .venv/bin/python scripts/infer_video.py --video clip.mp4 --output out.mp4 --mode full \
+      --checkpoint models/final/har_full_head.pt
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from pathlib import Path
+
+import torch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from har.detect import CHOSEN, load_detector, resolve_device  # noqa: E402
+from har.infer import load_model  # noqa: E402
+from har.video import make_detect_fn, run_video  # noqa: E402
+
+DEFAULT_CKPT = {"crop": ROOT / "models" / "final" / "har_crop.pt", "full": ROOT / "models" / "final" / "har_full_head.pt"}
+log = logging.getLogger("infer_video")
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--video", type=Path, required=True)
+    ap.add_argument("--output", type=Path, required=True)
+    ap.add_argument("--mode", choices=("crop", "full"), default="crop")
+    ap.add_argument("--checkpoint", type=Path, default=None, help="default: models/final/har_crop.pt or har_full_head.pt")
+    ap.add_argument("--threshold", type=float, default=0.5)
+    ap.add_argument("--smooth", type=int, default=5, help="EMA window in frames (1 = no smoothing)")
+    ap.add_argument("--device", default="auto", help="auto (MPS if available, else CPU), cpu or mps")
+    ap.add_argument("--max-frames", type=int, default=None)
+    ap.add_argument("--det-conf", type=float, default=0.5, help="minimum person-detection score")
+    args = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    torch.manual_seed(0)
+
+    device = resolve_device(args.device)
+    model = load_model(args.checkpoint or DEFAULT_CKPT[args.mode], args.mode)
+    detect_fn = make_detect_fn(load_detector(CHOSEN, device), args.det_conf) if args.mode == "crop" else None
+    log.info("video %s | mode %s | device %s | detector %s | threshold %.2f | smooth %d", args.video, args.mode,
+             device.type, CHOSEN if detect_fn else "none", args.threshold, args.smooth)
+    s = run_video(args.video, args.output, model, detect_fn, args.threshold, args.smooth, args.max_frames, device)
+    log.info("frames in %d | frames out %d (re-read from the output file) | mean FPS %.1f (detector + classifier) | "
+             "device %s | no-person frames %.1f%% | walking among classified frames %.1f%% | codec %s | output %s",
+             s.frames_in, s.frames_out, s.mean_fps, s.device, 100 * s.no_person_share, 100 * s.walking_share, s.codec,
+             args.output)
+    if s.frames_out != s.frames_in:
+        raise SystemExit(f"output has {s.frames_out} frames, expected {s.frames_in}")
+
+
+if __name__ == "__main__":
+    main()

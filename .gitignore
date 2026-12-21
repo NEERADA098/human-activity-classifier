@@ -32,3 +32,4 @@ data/manifests/manifest.csv
 data/manifests/coco_*.csv
 outputs/figures/curves_*.png
 outputs/features/
+outputs/videos/
