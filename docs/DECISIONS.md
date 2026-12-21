@@ -58,3 +58,11 @@ Short log of project decisions: what was decided, why, and the evidence. Newest 
   - B: umbrella at most 25% of walking, at most 3 tennis-court images: walking 108 [97], standing 151.
   - C: no caps: walking 117, standing 151.
 - W091 and W109 (same photo series) are both walking keepers without umbrella or tennis captions, so no option drops either; they end up in the same split only if the hold-out treats them as one group.
+
+## D7. Protocol v2: model selection by 5-fold cross-validation on train+val (2026-12-22, owner-approved)
+
+- Protocol v1 failed. In all 12 grid runs (mode full/crop x stage head/finetune x seeds 42-44) the val loss was lowest at epoch 1, so early stopping kept nearly untrained checkpoints. Mean val accuracy per mode and stage was 0.500-0.587, against 0.595 for always predicting standing (`experiments/summary.md`).
+- Cause (owner's assessment): 1.23M trainable head parameters (the full classifier, Linear 960-1280 plus the new output layer) on 167 training images, and a 42-image val set too small for reliable selection.
+- Change: model selection moves from the single val split to 5-fold cross-validation on the pooled train+val images (209), with `StratifiedGroupKFold` (seed 42) over the `group` column, so W091 and W109 stay in one fold (`data/manifests/cv_folds.csv`). First diagnostics: logistic regression on frozen MobileNetV3-Large features, on human-annotated keypoint geometry (diagnostic only; not available on video) and on reference baselines (`experiments/cv_diagnostics.md`).
+- `experiments/results.csv` is kept unchanged as the v1 record.
+- The test split was never read, instantiated or evaluated in v1 or in this change; training code keeps refusing it.
