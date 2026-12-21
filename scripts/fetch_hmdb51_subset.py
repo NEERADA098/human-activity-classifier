@@ -6,6 +6,11 @@ decompress them, check CRC32 and size, and verify each clip opens with OpenCV.
 
 Usage (from the repo root):
     .venv/bin/python scripts/fetch_hmdb51_subset.py --classes stand walk
+    .venv/bin/python scripts/fetch_hmdb51_subset.py --classes wave clap --body f --people np1 --dry-run
+
+--body / --people keep only clips whose filename tags match (see src/har/hmdb51_names.py).
+--dry-run reports clip counts, distinct sources and compressed size per class, and downloads nothing.
+New rows are merged into the manifest; rows for other clips are kept.
 
 Outputs:
     data/raw/hmdb51/<class>/<clip>.avi   (ignored by Git; never redistribute)
@@ -14,11 +19,13 @@ Outputs:
 from __future__ import annotations
 
 import argparse
+import collections
 import csv
 import hashlib
 import logging
 import shutil
 import struct
+import sys
 import time
 import urllib.request
 import zlib
@@ -38,6 +45,9 @@ USER_AGENT = "python-urllib (har-subset-fetch)"
 ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = ROOT / "data" / "raw" / "hmdb51"
 MANIFEST = ROOT / "data" / "manifests" / "raw_files.csv"
+
+sys.path.insert(0, str(ROOT / "src"))
+from har.hmdb51_names import parse_clip_name  # noqa: E402
 
 log = logging.getLogger("fetch_hmdb51")
 
@@ -158,12 +168,33 @@ def probe_video(path: Path) -> dict[str, object]:
         cap.release()
 
 
+def report(members: list[Member]) -> None:
+    """Log clips, distinct sources and compressed MB per class, split by camera motion (cm/nm)."""
+    by_class: dict[str, list[tuple[Member, str, str]]] = collections.defaultdict(list)
+    for m in members:
+        cls, fname = m.name.split("/")
+        c = parse_clip_name(fname, cls)
+        by_class[cls].append((m, c.source, c.camera))
+    log.info("%-12s %-6s %6s %8s %9s", "class", "camera", "clips", "sources", "MB")
+    for cls in sorted(by_class):
+        for cam in ("nm", "cm", "all"):
+            sub = [x for x in by_class[cls] if cam == "all" or x[2] == cam]
+            log.info("%-12s %-6s %6d %8d %9.1f", cls, cam, len(sub), len({s for _, s, _ in sub}),
+                     sum(m.compressed for m, _, _ in sub) / 1e6)
+    all_sources = {s for v in by_class.values() for _, s, _ in v}
+    log.info("total: %d clips, %d distinct sources, %.1f MB compressed",
+             len(members), len(all_sources), sum(m.compressed for m in members) / 1e6)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--classes", nargs="+", default=["stand", "walk"])
     ap.add_argument("--max-bytes", type=int, default=500_000_000, help="refuse if the subset is larger")
     ap.add_argument("--min-free-gib", type=float, default=3.0, help="refuse if free space would drop below")
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--body", nargs="+", help="keep only these body tags, e.g. f")
+    ap.add_argument("--people", nargs="+", help="keep only these people tags, e.g. np1")
+    ap.add_argument("--dry-run", action="store_true", help="report counts and sizes; download nothing")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -173,10 +204,25 @@ def main() -> None:
     # Take only the outer copy: exactly "<class>/<file>.avi".
     wanted = [m for m in members
               if m.name.count("/") == 1 and m.name.split("/")[0] in args.classes and m.name.endswith(".avi")]
+    missing = set(args.classes) - {m.name.split("/")[0] for m in wanted}
+    if missing:
+        raise SystemExit(f"class folders not found in zip: {sorted(missing)}")
+    if args.body or args.people:
+        kept = []
+        for m in wanted:
+            cls, fname = m.name.split("/")
+            c = parse_clip_name(fname, cls)  # raises on malformed names: better to stop than guess
+            if (not args.body or c.body in args.body) and (not args.people or c.people in args.people):
+                kept.append(m)
+        log.info("tag filter body=%s people=%s: %d of %d clips kept", args.body, args.people, len(kept), len(wanted))
+        wanted = kept
     total = sum(m.compressed for m in wanted)
     log.info("selected %d clips, %d compressed bytes", len(wanted), total)
     if not wanted:
         raise SystemExit("no members selected")
+    if args.dry_run:
+        report(wanted)
+        return
     if total > args.max_bytes:
         raise SystemExit(f"subset is {total} bytes > cap {args.max_bytes}; stopping")
     free = shutil.disk_usage(ROOT).free
@@ -211,13 +257,20 @@ def main() -> None:
             if i % 50 == 0 or i == len(futures):
                 log.info("fetched %d/%d", i, len(futures))
 
-    rows.sort(key=lambda r: (str(r["class"]), str(r["filename"])))
+    new_paths = {r["path"] for r in rows}
+    old_rows: list[dict[str, object]] = []
+    if MANIFEST.exists():
+        with MANIFEST.open(newline="") as f:
+            old_rows = [r for r in csv.DictReader(f) if r["path"] not in new_paths]
+    merged = old_rows + rows
+    merged.sort(key=lambda r: (str(r["class"]), str(r["filename"])))
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
     with MANIFEST.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
-        w.writerows(rows)
-    log.info("wrote %s (%d rows); source %s", MANIFEST.relative_to(ROOT), len(rows), URL)
+        w.writerows(merged)
+    log.info("wrote %s (%d new or updated rows, %d kept, %d total); source %s",
+             MANIFEST.relative_to(ROOT), len(rows), len(old_rows), len(merged), URL)
     bad = [r["filename"] for r in rows if not r["opens_with_opencv"]]
     log.info("clips that failed to open with OpenCV: %d %s", len(bad), bad[:10])
 
