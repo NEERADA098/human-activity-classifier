@@ -91,3 +91,44 @@ def test_dataset_item(tmp_path: Path) -> None:
     x, label, coco_id = ds[0]
     assert len(ds) == 1 and x.shape == (3, 224, 224) and label == 1 and coco_id == "77"
     assert len(CocoStillDataset(splits, "train", tmp_path, mode="full")) == 0
+
+
+# ---- mode "crop_square" ----
+
+from har.preprocess import crop_person_square, prepare, square_box  # noqa: E402
+
+
+def test_square_box_centred_on_box() -> None:
+    # expanded box is 130 x 260 -> side 260, centred on (250, 200)
+    assert square_box((200, 100, 100, 200), 0.15, 1000, 1000) == (120, 70, 380, 330)
+
+
+def test_square_box_shifted_inside_at_border() -> None:
+    # side 130 would start at x = -40: shifted to 0, still 130 x 130
+    assert square_box((0, 100, 50, 100), 0.15, 640, 480) == (0, 85, 130, 215)
+    left, top, right, bottom = square_box((600, 420, 40, 60), 0.15, 640, 480)
+    assert right - left == bottom - top == 78 and right == 640 and bottom == 480
+
+
+def test_square_box_shrinks_to_largest_fitting_square() -> None:
+    # expanded height 611 > image height 480: largest square that fits is 480
+    assert square_box((300, 0, 100, 470), 0.15, 640, 480) == (110, 0, 590, 480)
+    left, top, right, bottom = square_box((10, 10, 300, 600), 0.15, 320, 640)   # portrait image
+    assert (right - left, bottom - top) == (320, 320) and left == 0
+
+
+def test_crop_square_never_pads() -> None:
+    img = solid(640, 480, (255, 0, 0))
+    for box in [(0, 0, 50, 80), (300, 0, 100, 470), (600, 400, 40, 80), (100, 100, 200, 100)]:
+        crop = crop_person_square(img, box)
+        assert crop.width == crop.height
+        arr = np.asarray(prepare(img, box, "crop_square"))
+        assert arr.shape == (224, 224, 3) and (arr == (255, 0, 0)).all()   # only real pixels, no grey
+
+
+def test_crop_square_mode_output() -> None:
+    rng = np.random.default_rng(1)
+    img = Image.fromarray(rng.integers(0, 256, (300, 500, 3), dtype=np.uint8))
+    x = preprocess(img, (200, 40, 60, 200), "crop_square")  # type: ignore[arg-type]
+    assert x.shape == (3, 224, 224) and x.dtype == torch.float32
+    assert not torch.allclose(x, preprocess(img, (200, 40, 60, 200), "crop"))  # type: ignore[arg-type]
