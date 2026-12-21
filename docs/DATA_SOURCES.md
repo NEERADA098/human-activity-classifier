@@ -1,6 +1,14 @@
 # Data sources
 
-## HMDB51 (class `walk`; `stand` rejected; Standing candidates under screening)
+## Own recordings (primary dataset)
+
+All training, validation and test data are clips recorded for this project (decision D2 in `docs/DECISIONS.md`).
+
+- Location: `data/raw/own_clips/` (git-ignored), named `<label>_<person>_<location>_<nn>.<ext>`, label in `standing`, `walking`, `demo`. Person and location must not contain `_`.
+- Manifest: `data/manifests/clips.csv` (`scripts/scaffold_clips_manifest.py`): file name, label, person, location, duration, fps, size, SHA256, role. `demo` clips have role `demo` and are never used for frames.
+- Frames: `scripts/extract_frames.py` writes `data/processed/frames/<split>/<label>/` and `data/manifests/manifest.csv`, using `configs/data.yaml`.
+
+## HMDB51 (screened, not used for training)
 
 - Official page: https://serre.lab.brown.edu/hmdb51.html
 - Accessed: 2026-12-22
@@ -91,7 +99,16 @@ Evidence: visual check grids made by `scripts/make_check_grids.py` (middle frame
 - `outputs/figures/stand_check.png`: at most 2-3 of 30 middle frames show static standing.
 - `outputs/figures/walk_check.png`: roughly half of 30 middle frames clearly show walking. The rest show a standing, turning or unclear person.
 
-Next step: screen other classes where the person is upright with legs planted (wave, clap, turn, talk, shake_hands, smoke) as Standing candidates.
+### Decision: HMDB51 is not used for training (owner decision, 2026-12-22)
+
+Other classes where the person is upright with legs planted were screened as Standing candidates: wave, clap, turn, talk, shake_hands, smoke, filtered to full body (`f`) and one person (`np1`). That left 68 clips from 34 sources (turn 39, wave 18, clap 8, shake_hands 1, smoke 1, talk 1), fetched into `data/raw/hmdb51/` and listed in `data/manifests/raw_files.csv`.
+
+Evidence, from review sheets made by `scripts/make_review_sheets.py` (frames at 33% and 66% of each clip, seed 42; git-ignored, in `outputs/candidates/`):
+
+- Owner review: the candidate standing frames are mostly stage performers, babies and crouching people.
+- Sharpness (Laplacian variance) differs between classes, a shortcut risk: candidates mean 525.9, median 380.8 (136 frames, 68 clips); walk mean 406.2, median 299.3 (200 frames from 100 random `f`+`np1` walk clips).
+
+Result: the primary dataset is self-recorded clips (see "Own recordings" above and D2 in `docs/DECISIONS.md`).
 
 ### Download links (checked 2026-12-22)
 
