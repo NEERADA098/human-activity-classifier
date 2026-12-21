@@ -68,3 +68,85 @@ def test_groups_in_multiple_splits() -> None:
     rows = [{"group_id": "a", "split": "train"}, {"group_id": "a", "split": "train"},
             {"group_id": "b", "split": "train"}, {"group_id": "b", "split": "test"}]
     assert groups_in_multiple_splits(rows) == {"b": {"train", "test"}}
+
+
+# ---- COCO option B split (har.coco_splits, scripts/make_splits.py) ----
+
+import csv as _csv  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from har import coco_splits  # noqa: E402  (module import: its assign_splits differs from har.splits')
+from har.coco_splits import Item, apply_caps, make_groups  # noqa: E402
+
+TENNIS = ["W141", "W144", "W160", "W167", "W172"]
+
+
+def coco_pool() -> list[Item]:
+    items = [Item(str(1000 + k), f"S{k:03d}", "standing", "train2017", str(1 + k % 7), k % 9 == 0) for k in range(1, 81)]
+    items += [Item(str(5000 + k), f"W{k:03d}", "walking", "val2017" if k > 170 else "train2017", str(1 + k % 6),
+                   k % 3 == 0 and f"W{k:03d}" not in TENNIS) for k in range(91, 181)]
+    return items
+
+
+def build(seed: int = 42) -> tuple[list[Item], dict[str, str], dict[str, str]]:
+    items, _ = apply_caps(coco_pool(), TENNIS, 3, 0.25, seed)
+    group = make_groups(items, [["W091", "W109"]])
+    return items, group, coco_splits.assign_splits(items, group, 25, 0.2, seed)
+
+
+def test_coco_caps() -> None:
+    kept, dropped = apply_caps(coco_pool(), TENNIS, 3, 0.25, 42)
+    ids = {i.review_id for i in kept}
+    assert len(ids & set(TENNIS)) == 3
+    walking = [i for i in kept if i.cls == "walking"]
+    assert sum(i.has_umbrella for i in walking) <= 0.25 * len(walking)
+    assert {i.coco_id for i, _ in dropped}.isdisjoint({i.coco_id for i in kept})
+    assert all(i.cls == "walking" for i, _ in dropped)
+
+
+def test_coco_every_id_in_exactly_one_split() -> None:
+    items, _, split = build()
+    assert sorted(split) == sorted(i.coco_id for i in items)   # dict: one split per id, none missing
+    by_split = {s: {c for c, sp in split.items() if sp == s} for s in ("train", "val", "test")}
+    assert not (by_split["train"] & by_split["val"] or by_split["train"] & by_split["test"]
+                or by_split["val"] & by_split["test"])
+
+
+def test_coco_group_never_split() -> None:
+    items, group, split = build()
+    series = {g for g in group.values() if g.startswith("series_")}
+    assert series == {"series_W091_W109"}
+    splits_per_group: dict[str, set[str]] = {}
+    for c, g in group.items():
+        splits_per_group.setdefault(g, set()).add(split[c])
+    assert all(len(s) == 1 for s in splits_per_group.values())
+
+
+def test_coco_test_is_25_per_class_and_val_about_20_percent() -> None:
+    items, _, split = build()
+    counts = Counter((i.cls, split[i.coco_id]) for i in items)
+    assert counts[("standing", "test")] == counts[("walking", "test")] == 25
+    for cls in ("standing", "walking"):
+        rest = counts[(cls, "train")] + counts[(cls, "val")]
+        assert counts[(cls, "val")] == round(0.2 * rest)
+
+
+def test_coco_same_seed_same_output() -> None:
+    assert build(42) == build(42)
+    assert build(42)[2] != build(7)[2]
+
+
+def test_committed_splits_csv() -> None:
+    path = Path(__file__).resolve().parents[1] / "data" / "manifests" / "splits.csv"
+    if not path.exists():
+        pytest.skip("splits.csv not built")
+    with path.open() as f:
+        rows = list(_csv.DictReader(f))
+    ids = [r["coco_id"] for r in rows]
+    assert len(ids) == len(set(ids))                      # each id once, so in exactly one split
+    groups: dict[str, set[str]] = {}
+    for r in rows:
+        groups.setdefault(r["group"], set()).add(r["split"])
+    assert all(len(s) == 1 for s in groups.values())
+    test = Counter(r["class"] for r in rows if r["split"] == "test")
+    assert test == {"standing": 25, "walking": 25}
