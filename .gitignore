@@ -10,3 +10,10 @@ outputs/checkpoints/
 *.mov
 *.mp4
 *.avi
+*.pt
+*.pth
+*.ckpt
+*.onnx
+outputs/checkpoints/
+!models/final/
+!models/final/*.pt
