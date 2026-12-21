@@ -11,6 +11,7 @@ from torch import nn
 from torchvision.models import detection as tvd
 
 PERSON = 1  # COCO category id of "person" in torchvision detection outputs
+CHOSEN = "fasterrcnn_mobilenet_v3_large_320_fpn"  # by the D8 addendum rule (experiments/detector_comparison.md)
 CANDIDATES: dict[str, tuple[Callable[..., nn.Module], Any]] = {
     "ssdlite320_mobilenet_v3_large": (tvd.ssdlite320_mobilenet_v3_large, tvd.SSDLite320_MobileNet_V3_Large_Weights.COCO_V1),
     "fasterrcnn_mobilenet_v3_large_320_fpn": (tvd.fasterrcnn_mobilenet_v3_large_320_fpn,
