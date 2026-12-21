@@ -38,3 +38,10 @@ Short log of project decisions: what was decided, why, and the evidence. Newest 
 - Decision: the primary data are MS COCO 2017 still images, selected by person keypoints plus caption agreement (`scripts/select_coco_candidates.py`), with human review of every label.
 - Use: research/educational only. No COCO image is redistributed (not committed, not published). The license id of every image is recorded in `data/manifests/coco_candidates.csv` (git-ignored).
 - Supersedes D2's "self-recorded clips are the primary dataset"; the own-clip pipeline is kept.
+
+## D6. COCO labels: AI first pass, umbrella cap, image-level test hold-out (2026-12-22)
+
+- First-pass labels come from a visual review of the review sheets by Claude (an AI), recorded in `data/manifests/review_decisions.csv` (reviewer `claude-first-pass`). Reviewed: W001-W133 and S001-S168; S169-S300 unreviewed. Reject reasons: not a standing/walking person (animal, statue, painting, mirror, an action such as bending, climbing, batting or kite flying), legs only or cropped, silhouette or too dark, inappropriate setting. A human spot check (`outputs/candidates/spot_check.png`, 30 items, seed 7) is pending.
+- W091 and W109 are from the same photo series and must be in the same split.
+- Umbrella shortcut, measured with `scripts/report_coco_keepers.py`: 34 of 102 walking keepers (33.3%) have a caption mentioning "umbrella" vs 11 of 112 standing keepers (9.8%). New walking candidates therefore exclude any caption containing "umbrella", and the final selection caps umbrella images at about 15% of walking.
+- Test set: an image-level hold-out of about 35 images per class from the pooled keepers (seed 42), because val2017 has too few candidates (19 standing, 5 walking).
