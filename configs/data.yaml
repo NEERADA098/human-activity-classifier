@@ -1,0 +1,9 @@
+# Data settings for own recorded clips (see docs/DECISIONS.md, D3).
+# Fill test_locations and/or test_persons after recording: clips matching either go to the test split.
+test_locations: []
+test_persons: []
+frame_spacing_s: 1.5      # minimum time between extracted frames of one clip
+max_frames_per_clip: 12
+max_long_side: 640        # resize frames so the longer side is at most this many pixels
+val_fraction: 0.2         # share of non-test clips (per label) used for validation
+seed: 42
