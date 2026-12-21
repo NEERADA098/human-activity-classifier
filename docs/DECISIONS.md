@@ -92,3 +92,23 @@ Written and committed before the final heads were fitted and before any test ima
   3. crop mode with boxes from a person detector (the detector and its box-selection rule are recorded in an addendum before the test run).
 
   Each is reported with accuracy, balanced accuracy, ROC AUC, per-class recall and the confusion matrix, all with 95% percentile bootstrap CIs (2000 resamples over images, seed 42). Results are also given separately for the umbrella-caption and no-umbrella subsets; these subsets are small (standing 5, walking 8 umbrella images), so their CIs will be wide. Whatever the result, no model, threshold or preprocessing change follows from it.
+
+### D8 addendum: person detector, chosen by a pre-declared rule (2026-12-22, owner-approved)
+
+Committed before any detector was downloaded, run or compared.
+
+- **Candidates** (torchvision default COCO weights, `COCO_V1`):
+  - `ssdlite320_mobilenet_v3_large`
+  - `fasterrcnn_mobilenet_v3_large_320_fpn`
+  - `fasterrcnn_mobilenet_v3_large_fpn`
+- **Data:** the 209 train+val images only (`data/manifests/cv_folds.csv`). The test split is not read.
+- **Person recall:** the share of images with at least one detection that is labelled "person", has score >= 0.5, and has IoU >= 0.5 with the annotated COCO box.
+- **Speed:** frames per second of the detector alone. Batch of 1; the image is already decoded; torchvision's own resize and normalise steps are included. Measured over 50 of the 209 images after 5 warm-up runs, in this order: device auto (MPS on this Mac) and CPU. "Fastest" means the highest FPS on device auto, because the video script runs there by default.
+- **Rule:** choose the fastest candidate whose person recall is >= 0.95. If none qualifies, choose the one with the highest recall.
+- **Prominent-person policy** (training, test and video alike): among person detections with score >= 0.5, take the one with the highest score x box area. If there is none, the result is "no person".
+- **Also reported, not used in the rule:**
+  - mean IoU of the best match (images with no person detection at score >= 0.5 count as 0);
+  - mean person detections per image;
+  - weights file size and SHA256;
+  - label flip rate: the share of images whose final crop-model label changes when the annotated box is replaced by the prominent-person box. This is a sensitivity measure on training images, not an accuracy estimate.
+- **Caveat:** these detectors were trained on COCO train2017, which contains 206 of the 209 pool images and most of the test images. Their boxes on our images are therefore optimistic compared with unseen video, so the "crop with detector boxes" test number measures box sensitivity, not deployment performance.
