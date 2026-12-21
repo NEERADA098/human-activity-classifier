@@ -30,6 +30,8 @@ The official files are unavailable, so we use a **third-party mirror** on Huggin
 - File: `hmdb51_org.zip`, pinned to that revision:
   https://huggingface.co/datasets/MichiganNLP/hmdb/resolve/16eb4625d3bf20255526e1327ee9e2ea32d66c82/hmdb51_org.zip
 - Size: 4,246,812,958 bytes. SHA256 of the whole zip, as reported by the Hugging Face API (Git LFS id): `2d652f386debd04ae8f83508faacb959c03c9cbf1176fc76848b73cda4d52e57`
+- Contents, measured from the zip's central directory (2026-12-22): 13,634 entries, of which 13,532 are `.avi` files (deflate-compressed, not encrypted) and 102 are directory entries. **Every class is stored twice**: `<class>/<clip>.avi` and `<class>/<class>/<clip>.avi`. All 6,766 pairs are identical in class, filename, CRC32 and size, so the zip holds **6,766 unique clips**. The official page states **6,849** clips. This mirror's count differs by 83. The cause is not verified.
+- We fetch only the outer copy (`<class>/<clip>.avi`). The class folders are named `stand` and `walk`. There is no `stand_up` folder, although the official page lists the class as "stand up".
 - The whole zip is **not** downloaded. Only selected members are fetched with HTTP range requests (see `data/manifests/raw_files.csv` once it exists).
 
 Dataset-card text of the mirror, quoted exactly (README.md at that revision). The license metadata line:
