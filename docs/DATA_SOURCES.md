@@ -1,8 +1,54 @@
 # Data sources
 
-## Own recordings (primary dataset)
+## MS COCO 2017 (primary data, decision D5)
 
-All training, validation and test data are clips recorded for this project (decision D2 in `docs/DECISIONS.md`).
+- Official site: https://cocodataset.org/ . Download page content: https://cocodataset.org/dataset/download.htm ; terms page content: https://cocodataset.org/dataset/termsofuse.htm (both fetched 2026-12-22).
+- The official download page does not link the JSON files individually. It links "2017 Train/Val annotations [241MB]": http://images.cocodataset.org/annotations/annotations_trainval2017.zip . That zip was downloaded whole (252,907,541 bytes, matching the server's Content-Length) on **2026-12-22, 03:36 IST**, and only the four needed JSON files were extracted. Stored in `data/raw/coco/annotations/` (git-ignored); the zip is kept.
+- `info` in all four files: "COCO 2017 Dataset", version 1.0, contributor "COCO Consortium", date_created 2017/09/01.
+- Candidate images are downloaded one by one from each image's `coco_url` (host images.cocodataset.org); see `data/manifests/coco_candidates.csv` (git-ignored) for ids, license ids, Flickr URLs and SHA256.
+
+| File | Bytes | SHA256 |
+|---|---|---|
+| `annotations_trainval2017.zip` | 252,907,541 | `113a836d90195ee1f884e704da6304dfaaecff1f023f49b6ca93c4aaae470268` |
+| `captions_train2017.json` | 91,865,115 | `4b62086319480e0739ef390d04084515defb9c213ff13605a036061e33314317` |
+| `captions_val2017.json` | 3,872,473 | `afe3b30e403dd7f228e2373023abbd60042a6e10ec6874d3652df034d289ebb9` |
+| `person_keypoints_train2017.json` | 238,884,731 | `7fc1549d934547c470384d8a207c38707ca33fc016d00e33b795e408603af83e` |
+| `person_keypoints_val2017.json` | 10,020,657 | `788e2dae83c86bd547be7fab269d6399df5671063d29a61360cdb2cc370d2b14` |
+
+### Terms of use (quoted exactly from the official terms page)
+
+Annotations & Website:
+
+> The annotations in this dataset along with this website belong to the COCO Consortium and are licensed under a Creative Commons Attribution 4.0 License.
+
+("Creative Commons Attribution 4.0 License" links to https://creativecommons.org/licenses/by/4.0/legalcode .)
+
+Images:
+
+> The COCO Consortium does not own the copyright of the images. Use of the images must abide by the Flickr Terms of Use. The users of the images accept full responsibility for the use of the dataset, including but not limited to the use of any copies of copyrighted images that they may create from the dataset.
+
+("Flickr Terms of Use" links to https://www.flickr.com/creativecommons/ .)
+
+Attribution: the terms page has no separate attribution or citation sentence. Attribution follows from CC BY 4.0 for the annotations, and from each image's own license (table below) for the images.
+
+### Per-image license ids (from the `licenses` list, identical in all four annotation files)
+
+| id | name | url |
+|---|---|---|
+| 1 | Attribution-NonCommercial-ShareAlike License | http://creativecommons.org/licenses/by-nc-sa/2.0/ |
+| 2 | Attribution-NonCommercial License | http://creativecommons.org/licenses/by-nc/2.0/ |
+| 3 | Attribution-NonCommercial-NoDerivs License | http://creativecommons.org/licenses/by-nc-nd/2.0/ |
+| 4 | Attribution License | http://creativecommons.org/licenses/by/2.0/ |
+| 5 | Attribution-ShareAlike License | http://creativecommons.org/licenses/by-sa/2.0/ |
+| 6 | Attribution-NoDerivs License | http://creativecommons.org/licenses/by-nd/2.0/ |
+| 7 | No known copyright restrictions | http://flickr.com/commons/usage/ |
+| 8 | United States Government Work | http://www.usa.gov/copyright.shtml |
+
+Ids 1-6 are Creative Commons 2.0 licenses; ids 1, 2 and 3 are NonCommercial. No license id is dropped yet (owner decision pending).
+
+## Own recordings (pipeline kept; no longer the primary dataset, see D5)
+
+Planned as the primary dataset in D2; superseded by MS COCO 2017 in D5. The pipeline below is kept.
 
 - Location: `data/raw/own_clips/` (git-ignored), named `<label>_<person>_<location>_<nn>.<ext>`, label in `standing`, `walking`, `demo`. Person and location must not contain `_`.
 - Manifest: `data/manifests/clips.csv` (`scripts/scaffold_clips_manifest.py`): file name, label, person, location, duration, fps, size, SHA256, role. `demo` clips have role `demo` and are never used for frames.
