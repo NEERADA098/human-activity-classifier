@@ -18,7 +18,7 @@ A binary image classifier that labels a person as **standing** or **walking**, p
 12. [Development process](#development-process)
 13. [Licences and acknowledgements](#licences-and-acknowledgements)
 
-A shorter technical write-up is in [docs/REPORT.md](docs/REPORT.md). Every decision, with its evidence, is logged in [docs/DECISIONS.md](docs/DECISIONS.md) (D1-D9).
+A shorter technical write-up is in [docs/REPORT.md](docs/REPORT.md). Every decision, with its evidence, is logged in [docs/DECISIONS.md](docs/DECISIONS.md) (D1-D10).
 
 ## Overview
 
@@ -127,6 +127,7 @@ On first use, torchvision downloads the pretrained weights into its cache: the d
 14. `make_architecture_figure.py`: writes `docs/figures/architecture.png`.
 15. `verify_test_metrics.py`: recomputes the test metrics from `experiments/test_predictions.csv` and compares them with `experiments/test_results.md`.
 16. `measure_efficiency.py --video <clip>`: writes `experiments/efficiency.md`.
+17. `eval_video_benchmark.py`: needs labelled clips in `data/raw/benchmark/`; writes `experiments/video_benchmark.md` and `docs/figures/video_benchmark_timeline.png`.
 
 ## Method
 
@@ -234,6 +235,18 @@ Both takes are reported regardless of outcome. No threshold or setting was chang
 - **Box height.** The measured box in take 2 was not smaller than in take 1: in both takes the detected person spans most of the frame height. Both are larger than most HMDB51 frames in the video-domain check, where the box was under 40% of frame height in 70.5% of frames ([experiments/video_domain_check.md](experiments/video_domain_check.md)).
 - **Interpretation.** The standing parts were right, but on these two clips the model did not recognise walking. This is consistent with the low walking rate on HMDB51 clips (see [Limitations](#limitations)). Two clips cannot show why; no cause was tested.
 - **Files.** The clips and the annotated outputs are not committed.
+
+### Optional motion extension (D10)
+
+The image model sees one frame at a time, so it cannot see movement; on the author's two clips it labelled walking as standing. As an optional extension, `--motion` (crop mode only) adds a motion cue: the median speed of the person box over the last 0.5 s, in body-heights per second, plus the rate at which the box grows or shrinks. The shown label is then the fused decision: WALKING if the motion cue (speed >= 0.2) or the image model says so. The overlay shows the mode and the speed. The image model, its threshold and the test results are unchanged.
+
+```bash
+.venv/bin/python scripts/infer_video.py --video clip.mp4 --output out.mp4 --motion
+```
+
+- **Pre-registered before any clip was processed** ([D10](docs/DECISIONS.md)): the threshold 0.2 comes from physical reasoning (walking is about 0.7 body-heights/s, standing sway below 0.05) and is not tuned. The headline variant is the fused one, always shown beside image-only and motion-only.
+- **Benchmark.** `scripts/eval_video_benchmark.py` scores the three variants on labelled clips (ground truth in `data/manifests/video_benchmark.csv`), on frames with a detected person, excluding 0.5 s around each label change, with block-bootstrap CIs over 1-second blocks. **No benchmark clips have been recorded and labelled yet, so there are no benchmark results.**
+- **Limitation.** A static camera is assumed: panning moves the box and reads as walking (`tests/test_motion.py` documents this with a synthetic pan). Walking on the spot reads as standing.
 
 ## Efficiency
 
