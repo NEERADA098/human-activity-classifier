@@ -93,9 +93,12 @@ def test_end_to_end_synthetic_clip(tmp_path: Path) -> None:
     assert (tmp_path / "fig.png").stat().st_size > 0
 
 
-def test_main_refuses_empty_manifest() -> None:
-    # the committed manifest has no labelled clips yet: nothing is evaluated, nothing is written
-    assert bench.main(["--out", "/nonexistent/should_not_be_written.md"]) == 2
+def test_main_refuses_empty_manifest(tmp_path: Path) -> None:
+    # a manifest without labelled clips: nothing is evaluated, nothing is written (never touches the real manifest)
+    empty = write_csv(tmp_path / "empty.csv", [])
+    out, fig = tmp_path / "out.md", tmp_path / "fig.png"
+    assert bench.main(["--manifest", str(empty), "--out", str(out), "--figure", str(fig)]) == 2
+    assert not out.exists() and not fig.exists()
 
 
 def test_camera_type_from_file_name_prefix() -> None:
