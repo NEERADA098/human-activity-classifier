@@ -14,9 +14,10 @@ A binary image classifier that labels a person as **standing** or **walking**, p
 8. [Error analysis](#error-analysis)
 9. [Limitations](#limitations)
 10. [Video inference](#video-inference)
-11. [Efficiency](#efficiency)
-12. [Development process](#development-process)
-13. [Licences and acknowledgements](#licences-and-acknowledgements)
+11. [Video benchmark](#video-benchmark)
+12. [Efficiency](#efficiency)
+13. [Development process](#development-process)
+14. [Licences and acknowledgements](#licences-and-acknowledgements)
 
 A shorter technical write-up is in [docs/REPORT.md](docs/REPORT.md). Every decision, with its evidence, is logged in [docs/DECISIONS.md](docs/DECISIONS.md) (D1-D10).
 
@@ -245,8 +246,48 @@ The image model sees one frame at a time, so it cannot see movement; on the auth
 ```
 
 - **Pre-registered before any clip was processed** ([D10](docs/DECISIONS.md)): the threshold 0.2 comes from physical reasoning (walking is about 0.7 body-heights/s, standing sway below 0.05) and is not tuned. The headline variant is the fused one, always shown beside image-only and motion-only.
-- **Benchmark.** `scripts/eval_video_benchmark.py` scores the three variants on labelled clips (ground truth in `data/manifests/video_benchmark.csv`), on frames with a detected person, excluding 0.5 s around each label change, with block-bootstrap CIs over 1-second blocks. **No benchmark clips have been recorded and labelled yet, so there are no benchmark results.**
+- **Benchmark.** `scripts/eval_video_benchmark.py` scores the three variants on labelled clips (ground truth in `data/manifests/video_benchmark.csv`), on frames with a detected person, excluding 0.5 s around each label change, with block-bootstrap CIs over 1-second blocks. Results: see [Video benchmark](#video-benchmark).
 - **Limitation.** A static camera is assumed: panning moves the box and reads as walking (`tests/test_motion.py` documents this with a synthetic pan). Walking on the spot reads as standing.
+
+## Video benchmark
+
+**What it is.** Four short clips recorded by the author after the two demo takes above failed: two with a fixed camera (`fixed_1`, `fixed_2`) and two with a moving camera (`moving_1`, `moving_2`; camera type taken from the file name). The author labelled walking and standing intervals by watching each clip, and the labels were committed before any model was run on these clips (`data/manifests/video_benchmark.csv`, with the original notes and the seconds-to-interval conversion in `data/manifests/video_benchmark_notes.md`). The protocol, the 0.2 threshold and the headline (fused, on the fixed-camera clips) were pre-registered in D10 and its addendum. The evaluation was run once and every result is reported, whatever it shows. Full tables: [experiments/video_benchmark.md](experiments/video_benchmark.md).
+
+**What was evaluated.** Frames with a detected person, excluding 0.5 s either side of each label change. Not evaluated: 820 labelled frames with no person detected (429 fixed, 391 moving) and 384 frames near a label change (62 fixed, 322 moving).
+
+| Group | Evaluated standing | Evaluated walking |
+|---|---|---|
+| Fixed camera (headline) | 3.0 s (89 frames, all in `fixed_1`) | 31.9 s |
+| Moving camera | 8.0 s | 18.2 s |
+| All clips | 10.9 s | 50.1 s |
+
+Seconds = evaluated frames / clip frame rate.
+
+**Results** (95% block-bootstrap CIs over 1-second blocks):
+
+| Group | Variant | Frame accuracy | Balanced accuracy | Recall standing | Recall walking |
+|---|---|---|---|---|---|
+| Fixed (headline) | (c) fused | 0.827 [0.739, 0.899] | 0.739 [0.636, 0.903] | 0.640 [0.467, 1.000] | 0.837 [0.747, 0.908] |
+| Fixed | (a) image-only | 0.333 [0.253, 0.414] | 0.479 [0.375, 0.639] | 0.640 [0.467, 1.000] | 0.317 [0.234, 0.400] |
+| Fixed | (b) motion-only | 0.819 [0.734, 0.893] | 0.905 [0.859, 0.944] | 1.000 [1.000, 1.000] | 0.810 [0.716, 0.887] |
+| Moving | (c) fused | 0.648 [0.536, 0.757] | 0.557 [0.454, 0.667] | 0.325 [0.138, 0.516] | 0.790 [0.692, 0.870] |
+| Moving | (a) image-only | 0.606 [0.502, 0.711] | 0.685 [0.620, 0.749] | 0.889 [0.823, 0.947] | 0.482 [0.369, 0.597] |
+| Moving | (b) motion-only | 0.541 [0.430, 0.649] | 0.493 [0.372, 0.622] | 0.373 [0.157, 0.599] | 0.614 [0.495, 0.716] |
+| All | (c) fused | 0.745 [0.664, 0.815] | 0.597 [0.512, 0.691] | 0.375 [0.222, 0.547] | 0.819 [0.749, 0.876] |
+| All | (a) image-only | 0.459 [0.388, 0.531] | 0.615 [0.562, 0.664] | 0.850 [0.764, 0.917] | 0.381 [0.313, 0.452] |
+| All | (b) motion-only | 0.690 [0.610, 0.767] | 0.603 [0.501, 0.724] | 0.472 [0.280, 0.693] | 0.734 [0.657, 0.804] |
+
+**What the results show.**
+- **Fixed camera (headline).** Fused accuracy was 0.827 against 0.333 for image-only; paired difference +0.494 [0.391, 0.589]. The gain comes from walking: walking recall rose from 0.317 to 0.837.
+- **Standing is barely tested there.** The fixed-camera set contains only 3.0 s of evaluated standing, all in one clip, so the standing recall (0.640 [0.467, 1.000]) and the balanced accuracies have wide intervals and say little.
+- **Moving camera.** The fused variant labelled most standing frames as walking: standing recall 0.325 against 0.889 for image-only, and balanced accuracy 0.557 against 0.685 (paired difference -0.128 [-0.239, -0.011]). This is the static-camera limitation declared in D10; the data do not separate camera motion from other possible reasons.
+- **All clips pooled.** Fused accuracy is higher (0.745 against 0.459) but balanced accuracy is not (0.597 against 0.615; difference -0.019 [-0.110, 0.091]). Walking makes up 50.1 of the 61.0 evaluated seconds, so accuracy mostly reflects walking.
+- **One observation in `fixed_1`.** From about 8.4 s to the end (read from the figure), the clip is labelled walking, but the motion reading stays near zero and all three variants say standing. Whether the label or the prediction is off there cannot be told from the data, and the label was not changed after seeing the results.
+- **Scope.** Four clips, one person, one setting, whole-second label boundaries: these numbers describe this setting only. The image model, its threshold and the test results are unchanged.
+
+![Video benchmark timelines](docs/figures/video_benchmark_timeline.png)
+
+Per clip: ground truth and the three variants over time, with the motion reading below (dashed line: the 0.2 threshold). Straight segments in the motion panels join readings across stretches with no motion reading (no person, or too few samples); they are not measurements.
 
 ## Efficiency
 
