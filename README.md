@@ -158,6 +158,7 @@ On first use, torchvision downloads the pretrained weights into its cache: the d
   - Crop minus full, on the same images: accuracy difference 0.020 [-0.100, 0.140]. The test cannot separate the two.
   - The detector found a person in all 50 test images.
   - Full per-class precision, recall, F1, confusion matrices and umbrella subsets are in [experiments/test_results.md](experiments/test_results.md) and [docs/figures/confusion_matrices.png](docs/figures/confusion_matrices.png).
+  - To check these numbers without the images: `.venv/bin/python scripts/verify_test_metrics.py` recomputes every metric and CI from `experiments/test_predictions.csv` and prints MATCH/MISMATCH against the results file (the box width/height baseline cannot be checked this way, because its probabilities are not saved).
 - **Plain statement:** the model did **not** clearly beat the box-shape baseline. On the test set the baseline's accuracy (0.780) is slightly higher and the model's ROC AUC (0.856 vs 0.810) slightly higher. With 50 images the confidence intervals overlap almost completely, so the test cannot separate them.
 
 ## Error analysis
