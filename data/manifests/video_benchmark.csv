@@ -1,1 +1,14 @@
 clip,start_s,end_s,label
+fixed_1.mp4,0,3,walking
+fixed_1.mp4,3,7,standing
+fixed_1.mp4,7,11.1,walking
+fixed_2.mp4,0,32.97,walking
+moving_1.mp4,0,4,walking
+moving_1.mp4,6,12,standing
+moving_1.mp4,14,17,walking
+moving_1.mp4,17,21,standing
+moving_2.mp4,0,7,walking
+moving_2.mp4,8,10,standing
+moving_2.mp4,10,15,walking
+moving_2.mp4,16,17,standing
+moving_2.mp4,17,23,walking
