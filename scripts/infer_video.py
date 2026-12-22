@@ -13,6 +13,7 @@ Usage (from repo root):
 from __future__ import annotations
 
 import argparse
+import csv
 import logging
 import sys
 from pathlib import Path
@@ -41,6 +42,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--device", default="auto", help="auto (MPS if available, else CPU), cpu or mps")
     ap.add_argument("--max-frames", type=int, default=None)
     ap.add_argument("--det-conf", type=float, default=0.5, help="minimum person-detection score")
+    ap.add_argument("--frames-csv", type=Path, default=None,
+                    help="optional: write per-frame results (frame, time_s, label, confidence, box)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     torch.manual_seed(0)
@@ -55,6 +58,16 @@ def main(argv: list[str] | None = None) -> None:
              "device %s | no-person frames %.1f%% | walking among classified frames %.1f%% | codec %s | output %s",
              s.frames_in, s.frames_out, s.mean_fps, "detector + classifier" if detect_fn else "classifier only",
              s.device, 100 * s.no_person_share, 100 * s.walking_share, s.codec, args.output)
+    if args.frames_csv:
+        args.frames_csv.parent.mkdir(parents=True, exist_ok=True)
+        with args.frames_csv.open("w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["frame", "time_s", "label", "confidence", "x1", "y1", "x2", "y2"])
+            for r in s.frames:
+                b = [f"{v:.1f}" for v in r.box] if r.box else ["", "", "", ""]
+                w.writerow([r.index, f"{r.index / s.fps_in:.3f}", r.label or "NO PERSON",
+                            "" if r.conf is None else f"{r.conf:.4f}", *b])
+        log.info("per-frame results: %s", args.frames_csv)
     if s.frames_out != s.frames_in:
         raise SystemExit(f"output has {s.frames_out} frames, expected {s.frames_in}")
 

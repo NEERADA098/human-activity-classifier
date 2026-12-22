@@ -101,3 +101,36 @@ def test_cli_full_mode(tmp_path: Path) -> None:
     cli = load_script("infer_video")
     cli.main(["--video", str(video), "--output", str(tmp_path / "cli.mp4"), "--mode", "full", "--device", "cpu"])
     assert count_frames(tmp_path / "cli.mp4") == 5
+
+
+def test_writer_sized_from_decoded_frames_and_frames_recorded(tmp_path: Path) -> None:
+    portrait = [np.full((240, 160, 3), 90, np.uint8) for _ in range(6)]  # upright portrait frames (H > W)
+    for i, f in enumerate(portrait):
+        cv2.rectangle(f, (40, 40 + 5 * i), (100, 200), (230, 230, 230), cv2.FILLED)
+    video = write_video(tmp_path / "portrait.avi", portrait)
+    out = tmp_path / "out.mp4"
+    s = run_video(video, out, load_model(FINAL / "har_crop.pt", "crop"), bright_box)
+    cap = cv2.VideoCapture(str(out))
+    ok, first = cap.read()
+    cap.release()
+    assert ok and first.shape[:2] == (240, 160)  # same orientation as the input
+    assert s.frames_in == s.frames_out == len(s.frames) == 6
+    assert [f.index for f in s.frames] == list(range(6))
+    assert all(f.label in ("WALKING", "STANDING") and 0.5 <= f.conf <= 1 for f in s.frames)
+
+
+def test_empty_video_raises(tmp_path: Path) -> None:
+    bad = tmp_path / "empty.avi"
+    bad.write_bytes(b"not a video")
+    with pytest.raises((ValueError, FileNotFoundError)):
+        run_video(bad, tmp_path / "out.mp4", load_model(FINAL / "har_full_head.pt", "full"), None)
+
+
+def test_demo_timeline_per_second() -> None:
+    report = load_script("demo_report")
+    rows = [{"time_s": "0.0", "label": "WALKING", "confidence": "0.9"},
+            {"time_s": "0.5", "label": "STANDING", "confidence": "0.7"},
+            {"time_s": "1.2", "label": "NO PERSON", "confidence": ""}]
+    t = report.timeline(rows)
+    assert t[0] == (0, 2, 0.5, pytest.approx(0.8), 0.0)
+    assert t[1][:3] == (1, 1, 0.0) and np.isnan(t[1][3]) and t[1][4] == 1.0

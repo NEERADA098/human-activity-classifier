@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import time
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
@@ -90,6 +90,14 @@ def draw_overlay(frame: np.ndarray, box: Box | None, label: str | None, conf: fl
 
 
 @dataclass
+class FrameResult:
+    index: int
+    box: Box | None
+    label: str | None  # "WALKING", "STANDING" or None (no person)
+    conf: float | None  # probability of the shown label (smoothed)
+
+
+@dataclass
 class VideoSummary:
     frames_in: int
     frames_out: int
@@ -98,6 +106,8 @@ class VideoSummary:
     no_person_share: float
     codec: str
     walking_share: float
+    fps_in: float = 0.0
+    frames: list[FrameResult] = field(default_factory=list)
 
 
 @torch.no_grad()
@@ -111,8 +121,11 @@ def run_video(video: Path, output: Path, model: HarClassifier, detect_fn: Detect
     if not cap.isOpened():
         raise FileNotFoundError(f"cannot open video {video}")
     fps_in = cap.get(cv2.CAP_PROP_FPS) or 25.0
-    size = (int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
-    writer, codec = open_writer(output, fps_in, size)
+    # The writer is opened on the first frame, sized from the decoded frame itself: with rotation metadata
+    # (portrait phone clips) OpenCV returns upright frames but may report the unrotated width/height.
+    writer: cv2.VideoWriter | None = None
+    codec = ""
+    frames: list[FrameResult] = []
     model = model.to(device).eval()
     smoother = Smoother(smooth)
     times: deque[float] = deque(maxlen=FPS_WINDOW)
@@ -123,6 +136,8 @@ def run_video(video: Path, output: Path, model: HarClassifier, detect_fn: Detect
             ok, frame = cap.read()
             if not ok:
                 break
+            if writer is None:
+                writer, codec = open_writer(output, fps_in, (frame.shape[1], frame.shape[0]))
             n_in += 1
             t0 = time.perf_counter()
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -143,12 +158,16 @@ def run_video(video: Path, output: Path, model: HarClassifier, detect_fn: Detect
             all_times.append(dt)
             draw_overlay(frame, box, label, conf, len(times) / sum(times), show_box=mode == "crop")
             writer.write(frame)
+            frames.append(FrameResult(n_in - 1, box, label, conf))
     finally:
         cap.release()
-        writer.release()
+        if writer is not None:
+            writer.release()
+    if writer is None:
+        raise ValueError(f"no frames could be read from {video}")
     n_out = count_frames(output)
     classified = n_in - no_person
     return VideoSummary(frames_in=n_in, frames_out=n_out,
                         mean_fps=len(all_times) / sum(all_times) if all_times else 0.0, device=device.type,
                         no_person_share=no_person / n_in if n_in else 0.0, codec=codec,
-                        walking_share=walking / classified if classified else 0.0)
+                        walking_share=walking / classified if classified else 0.0, fps_in=fps_in, frames=frames)
