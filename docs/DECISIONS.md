@@ -147,3 +147,10 @@ Committed before any benchmark clip is processed and before the motion code exis
 - **Threshold 0.2, from physical reasoning, not tuned.** Normal walking is about 1.2-1.4 m/s for a person about 1.7 m tall, about 0.7 body-heights/s across the image; standing sway is below about 0.05 body-heights/s. Walking towards or away from the camera at 1.3 m/s from 2-6 m changes apparent size by about 0.2-0.65 per second. 0.2 lies between the two regimes. It must not be changed after seeing benchmark results.
 - **Headline, declared in advance.** (c) fused, always shown with (a) and (b) beside it.
 - **Limitations, stated in advance.** A static camera is assumed: camera panning or zooming moves the box and reads as walking. Walking on the spot or a treadmill reads as standing. If the prominent person switches between two people, the box jumps; the median reduces but does not remove this. With a handful of clips by one person, results describe this setting only.
+
+### D10 addendum: camera type and headline (2026-12-22, owner decision, before any benchmark run)
+
+- **Clips.** All four owner recordings in `data/raw/benchmark/` are included: `fixed_1.mp4`, `fixed_2.mp4`, `moving_1.mp4`, `moving_2.mp4` (the last renamed from `movng_2.mp4`; same file).
+- **Camera type** is taken from the file name prefix: `fixed_` = static camera, `moving_` = moving camera.
+- **Headline:** variant (c) fused on the fixed-camera clips, with (a) and (b) beside it. Moving-camera clips are reported separately, as the stated static-camera limitation of the motion cue. Results pooled over all four clips are also shown. Each group has its own block bootstrap (same procedure and seed).
+- Nothing else in D10 changes: threshold 0.2, smoothing 5, evaluation unit and exclusions as declared.
