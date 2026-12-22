@@ -70,25 +70,35 @@ def test_end_to_end_synthetic_clip(tmp_path: Path) -> None:
     # rectangle stands for 3 s, then moves 8 px/frame (0.73 body-heights/s) for 3 s, at 10 fps
     fps = 10
     frames = [scene(100) for _ in range(30)] + [scene(100 + 8 * (i + 1)) for i in range(30)]
-    video = tmp_path / "standwalk.avi"
+    video = tmp_path / "fixed_standwalk.avi"
     writer = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"MJPG"), fps, (W, H))
     for f in frames:
         writer.write(f)
     writer.release()
-    ivs = bench.load_intervals(write_csv(tmp_path / "gt.csv", ["standwalk.avi,0,3,standing",
-                                                               "standwalk.avi,3,6,walking"]))
+    ivs = bench.load_intervals(write_csv(tmp_path / "gt.csv", ["fixed_standwalk.avi,0,3,standing",
+                                                               "fixed_standwalk.avi,3,6,walking"]))
     model = load_model(ROOT / "models" / "final" / "har_crop.pt", "crop")
     import torch
-    c = bench.run_clip(video, ivs["standwalk.avi"], model, bright_box, torch.device("cpu"), set())
+    c = bench.run_clip(video, ivs["fixed_standwalk.avi"], model, bright_box, torch.device("cpu"), set())
     assert c.eligible.sum() == 60 - 11  # 11 frames within 0.5 s of the change at 3.0 s
     res = bench.evaluate([c], n_boot=200)
     assert res["b"]["acc"][0] == 1.0 and res["b"]["bal_acc"][0] == 1.0  # motion-only is exact here
     assert res["c"]["recall_walking"][0] == 1.0  # fused keeps every motion detection
-    bench.write_md(tmp_path / "bench.md", [c], res, "test", "cpu", tmp_path / "fig.png")
+    groups = bench.group_clips([c])
+    assert list(groups) == ["fixed", "all"]
+    bench.write_md(tmp_path / "bench.md", groups, {g: res for g in groups}, "test", "cpu", tmp_path / "fig.png")
     bench.make_figure(tmp_path / "fig.png", [c])
-    assert "(c) fused" in (tmp_path / "bench.md").read_text() and (tmp_path / "fig.png").stat().st_size > 0
+    md = (tmp_path / "bench.md").read_text()
+    assert "## Fixed camera (headline)" in md and "## Moving camera" not in md and "(c) fused" in md
+    assert (tmp_path / "fig.png").stat().st_size > 0
 
 
 def test_main_refuses_empty_manifest() -> None:
     # the committed manifest has no labelled clips yet: nothing is evaluated, nothing is written
     assert bench.main(["--out", "/nonexistent/should_not_be_written.md"]) == 2
+
+
+def test_camera_type_from_file_name_prefix() -> None:
+    assert bench.camera_type("fixed_1.mp4") == "fixed" and bench.camera_type("moving_2.mp4") == "moving"
+    with pytest.raises(ValueError, match="fixed_ or moving_"):
+        bench.camera_type("movng_2.mp4")
