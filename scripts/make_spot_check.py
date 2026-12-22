@@ -63,7 +63,7 @@ def main(argv: list[str] | None = None) -> None:
         caption = "\n".join(textwrap.wrap(c["captions"].split(" | ")[0], 44)[:2])
         color = "darkgreen" if d["decision"] == "keep" else "darkred"
         ax.set_title(f"{d['id']} {d['class']}: {d['decision'].upper()}\n{caption}", fontsize=7.5, color=color)
-    fig.suptitle(f"Spot check of first-pass decisions (claude-first-pass): {len(chosen)} random reviewed items, "
+    fig.suptitle(f"Spot check of first-pass decisions (ai-first-pass): {len(chosen)} random reviewed items, "
                  f"seed {args.seed} — research/educational use only, do not share", fontsize=11)
     fig.tight_layout(rect=(0, 0, 1, 0.96))
     args.out_dir.mkdir(parents=True, exist_ok=True)

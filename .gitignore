@@ -33,3 +33,4 @@ data/manifests/coco_*.csv
 outputs/figures/curves_*.png
 outputs/features/
 outputs/videos/
+.claude/settings.local.json

@@ -41,7 +41,7 @@ Short log of project decisions: what was decided, why, and the evidence. Newest 
 
 ## D6. COCO labels: AI first pass, umbrella cap, image-level test hold-out (2026-12-22)
 
-- First-pass labels come from a visual review of the review sheets by Claude (an AI), recorded in `data/manifests/review_decisions.csv` (reviewer `claude-first-pass`). Reviewed: W001-W133 and S001-S168; S169-S300 unreviewed. Reject reasons: not a standing/walking person (animal, statue, painting, mirror, an action such as bending, climbing, batting or kite flying), legs only or cropped, silhouette or too dark, inappropriate setting. A human spot check (`outputs/candidates/spot_check.png`, 30 items, seed 7) is pending.
+- First-pass labels come from a visual review of the review sheets by Claude (an AI), recorded in `data/manifests/review_decisions.csv` (reviewer `ai-first-pass`). Reviewed: W001-W133 and S001-S168; S169-S300 unreviewed. Reject reasons: not a standing/walking person (animal, statue, painting, mirror, an action such as bending, climbing, batting or kite flying), legs only or cropped, silhouette or too dark, inappropriate setting. A human spot check (`outputs/candidates/spot_check.png`, 30 items, seed 7) is pending.
 - W091 and W109 are from the same photo series and must be in the same split.
 - Umbrella shortcut, measured with `scripts/report_coco_keepers.py`: 34 of 102 walking keepers (33.3%) have a caption mentioning "umbrella" vs 11 of 112 standing keepers (9.8%). New walking candidates therefore exclude any caption containing "umbrella", and the final selection caps umbrella images at about 15% of walking.
 - Test set: an image-level hold-out of about 35 images per class from the pooled keepers (seed 42), because val2017 has too few candidates (19 standing, 5 walking).
@@ -49,7 +49,7 @@ Short log of project decisions: what was decided, why, and the evidence. Newest 
 ### D6 addendum: review outcome (2026-12-22)
 
 - Spot check by the owner: 28 of 30 first-pass labels agree; W119 and S116 are borderline. No existing decision changed.
-- New first-pass decisions (reviewer `claude-first-pass`) in `data/manifests/review_decisions.csv`: W134-W181 keep 15, maybe 3 (W138 W147 W165; excluded from selection for now), reject 30; S169-S240 keep 39, reject 33. S241-S300 stay unreviewed and are excluded from selection.
+- New first-pass decisions (reviewer `ai-first-pass`) in `data/manifests/review_decisions.csv`: W134-W181 keep 15, maybe 3 (W138 W147 W165; excluded from selection for now), reject 30; S169-S240 keep 39, reject 33. S241-S300 stay unreviewed and are excluded from selection.
 - Keepers now: walking 117 (train2017 112, val2017 5), standing 151 (all train2017).
 - Umbrella shortcut: 34 of 117 walking keepers (29.1%) vs 16 of 151 standing keepers (10.6%) have "umbrella" in a caption.
 - Tennis-court shortcut: 5 walking keepers are known to be on tennis courts (W141 W144 W160 W167 W172); 13 walking keepers and 0 standing keepers have "tennis" in a caption (not all verified as courts).
