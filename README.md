@@ -1,5 +1,229 @@
 # Human Activity Classifier: Standing vs Walking
 
-Binary image classifier (Standing / Walking) with video-stream inference.
+A binary image classifier that labels a person as **standing** or **walking**, plus a script that runs it frame by frame on video with OpenCV.
 
-Status: work in progress. Full documentation will be added on completion.
+## Contents
+
+1. [Overview](#overview)
+2. [Results at a glance](#results-at-a-glance)
+3. [Quick start](#quick-start)
+4. [Data](#data)
+5. [Method](#method)
+6. [What did not work and why](#what-did-not-work-and-why)
+7. [Evaluation](#evaluation)
+8. [Error analysis](#error-analysis)
+9. [Limitations](#limitations)
+10. [Video inference](#video-inference)
+11. [Development process](#development-process)
+12. [Licences and acknowledgements](#licences-and-acknowledgements)
+
+A shorter technical write-up is in [docs/REPORT.md](docs/REPORT.md). Every decision, with its evidence, is logged in [docs/DECISIONS.md](docs/DECISIONS.md) (D1-D9).
+
+## Overview
+
+- **Task:** given an image or a video frame with a person, say whether the person is standing or walking.
+- **Model:** a frozen, ImageNet-pretrained MobileNetV3-Large backbone with one linear layer on top. The layer is fitted as a regularised logistic regression on 209 hand-checked COCO photos.
+- **Outcome:** 0.760 accuracy [95% CI 0.640, 0.880] on a 50-image test set that was evaluated once. This is clearly better than always guessing "standing" (0.500), but **not** clearly better than a one-number baseline that uses only the shape of the person's box (0.780).
+
+## Results at a glance
+
+**Test set, evaluated once** (50 images: 25 standing, 25 walking; threshold 0.5; brackets are 95% bootstrap confidence intervals). Source: [experiments/test_results.md](experiments/test_results.md).
+
+| Variant | Accuracy | Balanced accuracy | ROC AUC |
+|---|---|---|---|
+| Crop, annotated boxes (primary) | 0.760 [0.640, 0.880] | 0.760 [0.638, 0.878] | 0.856 [0.742, 0.950] |
+| Crop, detector boxes | 0.740 [0.620, 0.860] | 0.740 [0.614, 0.860] | 0.874 [0.768, 0.960] |
+| Full image (secondary) | 0.740 [0.620, 0.860] | 0.740 [0.617, 0.861] | 0.821 [0.689, 0.929] |
+| Baseline: always standing | 0.500 [0.360, 0.640] | 0.500 | 0.500 |
+| Baseline: box width/height only | 0.780 [0.660, 0.880] | 0.780 [0.660, 0.883] | 0.810 [0.673, 0.925] |
+
+**Cross-validation on train+val** (209 images; 5-fold grouped, stratified; every number is out-of-fold). These figures were used to choose the design before the test set was opened. Source: [experiments/cv_diagnostics.md](experiments/cv_diagnostics.md).
+
+| Method | Accuracy | Balanced accuracy | ROC AUC |
+|---|---|---|---|
+| Frozen features, crop | 0.713 [0.651, 0.770] | 0.706 [0.643, 0.766] | 0.792 [0.731, 0.848] |
+| Frozen features, full image | 0.689 [0.627, 0.751] | 0.687 [0.623, 0.749] | 0.738 [0.669, 0.806] |
+| Box width/height only | 0.660 [0.593, 0.722] | 0.640 [0.573, 0.704] | 0.693 [0.617, 0.762] |
+| COCO keypoints (diagnostic; human-annotated, not available on video) | 0.675 [0.612, 0.737] | 0.654 [0.587, 0.718] | 0.704 [0.628, 0.775] |
+| Always standing | 0.603 [0.536, 0.670] | 0.500 | 0.500 |
+
+## Quick start
+
+Requirements: Python 3.13 (developed on an Apple-silicon Mac). The code uses Apple's MPS GPU backend when available and the CPU otherwise.
+
+```bash
+python3.13 -m venv .venv
+.venv/bin/pip install --no-cache-dir -r requirements.txt
+.venv/bin/python -m pytest -q
+```
+
+Some tests need the local COCO images or the cached detector weights, and they skip themselves when those are missing.
+
+Annotate a video file (crop mode, the default, uses the person detector):
+
+```bash
+.venv/bin/python scripts/infer_video.py --video path/to/clip.mp4 --output outputs/videos/clip_annotated.mp4
+```
+
+Full-image mode (no detector):
+
+```bash
+.venv/bin/python scripts/infer_video.py --video path/to/clip.mp4 --output outputs/videos/clip_full.mp4 \
+    --mode full --checkpoint models/final/har_full_head.pt
+```
+
+Other options:
+- `--threshold 0.5`
+- `--smooth 5`: exponential moving average over about 5 frames; 1 means no smoothing.
+- `--device auto|cpu|mps`
+- `--max-frames N`
+- `--det-conf 0.5`
+
+On first use, torchvision downloads the pretrained weights into its cache: the detector for crop mode, and the backbone for full mode. The script prints a summary at the end: frames in and out (the output is re-opened to count its frames), mean FPS, device, and the share of frames with no person.
+
+**Webcam input is not supported:** `--video` must be a file path.
+
+## Data
+
+**Source: an MS COCO 2017 subset.** Everything below is from [docs/DECISIONS.md](docs/DECISIONS.md) (D5, D6) and [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+
+- **Candidates.**
+  - **Automatic filter** (`scripts/select_coco_candidates.py`): exactly one annotated person, both ankles visible, a person box at least 35% of the image height and 8% of its area, and captions that say "standing" or "walking".
+  - **Result:** 481 candidate images (181 walking, 300 standing).
+- **Labels.**
+  - **First pass.** An AI assistant reviewed every image on contact sheets: 421 candidates, all except standing S241-S300, which were left out.
+  - **Owner spot check.** 30 random decisions: 28 agreed and 2 were borderline.
+  - **Result:** 117 walking and 151 standing keepers. Decisions are committed in `data/manifests/review_decisions.csv`.
+- **Shortcut caps.** 34 of 117 walking keepers mention an umbrella in a caption, against 16 of 151 standing keepers. Several walking photos are on tennis courts. The split therefore caps umbrella images at 25% of walking and tennis-court images at 3 (option B in the D6 addendum).
+- **Splits** (`scripts/make_splits.py`, seed 42).
+  - **Test:** 50 images (25 standing, 25 walking).
+  - **Train+val:** 209 images (126 standing, 83 walking).
+  - **Groups:** two walking photos from the same photo series are grouped so they always stay together.
+  - **Near-duplicate check:** a perceptual hash compares images across splits. The script prints the result, but it is not recorded in `experiments/` or `docs/`.
+- **Licences.**
+  - COCO annotations are CC BY 4.0.
+  - Each image keeps its own Flickr licence. Licence ids 1-6 are Creative Commons 2.0, and ids 1-3 are NonCommercial. The licence id of every image is recorded locally.
+  - The images are used for research and education only.
+- **The images are NOT redistributed.** No COCO image is committed or published. The repository holds only image ids, labels, scripts and results.
+
+**Rebuilding the data and results**, in order, from the repo root (`.venv/bin/python scripts/...`):
+
+1. Download `annotations_trainval2017.zip` from http://images.cocodataset.org/annotations/annotations_trainval2017.zip. Extract `person_keypoints_{train,val}2017.json` and `captions_{train,val}2017.json` into `data/raw/coco/annotations/`.
+2. `select_coco_candidates.py`, then `fetch_coco_candidates.py`: choose and download the first candidates.
+3. `make_coco_review.py`: build the review sheets. The labels themselves are already in `data/manifests/review_decisions.csv`.
+4. Walking expansion:
+   - `select_coco_candidates.py --classes walking --splits train2017 --min-positive 1 --extra-exclude umbrella --out data/manifests/coco_walking_expansion.csv`
+   - `fetch_coco_candidates.py --candidates data/manifests/coco_walking_expansion.csv --append --per-class 120 --val-per-class 0 --max-mb 30`
+5. `report_coco_keepers.py` and `make_spot_check.py`: keeper counts, shortcut counts and the spot-check sheet.
+6. `make_splits.py`: writes `data/manifests/splits.csv` and `dropped.csv`.
+7. `make_cv_folds.py`: writes `data/manifests/cv_folds.csv`.
+8. `extract_features.py`: writes frozen features to `outputs/features/` (git-ignored).
+9. `run_cv_diagnostics.py`: writes `experiments/cv_diagnostics.md`.
+10. `fit_final_model.py`: writes `models/final/`.
+11. `compare_detectors.py`: writes `experiments/detector_comparison.md`.
+12. `check_video_domain.py`: needs local HMDB51 walk clips; writes `experiments/video_domain_check.md`.
+13. `evaluate_test.py`: refuses to run because `experiments/test_eval.lock` exists. The test set has been used once.
+14. `make_architecture_figure.py`: writes `docs/figures/architecture.png`.
+
+## Method
+
+![Architecture](docs/figures/architecture.png)
+
+- **Crop.** The person box is enlarged by 15% of its width on each side and 15% of its height top and bottom, then clamped to the image. The crop is padded to a square with the ImageNet mean colour and resized to 224x224. Full mode skips the crop.
+- **Features.** MobileNetV3-Large with torchvision's `IMAGENET1K_V2` weights, frozen. Its average-pooled output gives a 960-number feature vector.
+- **Head.** An L2-regularised logistic regression with balanced class weights, fitted on standardised features. It is trained on all 209 train+val images plus their mirror images (418 rows).
+  - The regularisation strength C is chosen by 5-fold cross-validation scored with log-loss. A mirror image always stays in the same fold as its original.
+  - The standardisation is folded into a single PyTorch `Linear(960, 1)` layer, so inference needs no scikit-learn. `scripts/fit_final_model.py` checks the folded layer against scikit-learn's output, and a test re-checks the saved files.
+- **Decision.** P(walking) = sigmoid(logit). The label is "walking" if P > 0.5.
+- **Files.** The design was fixed in writing before the test set was opened (D8).
+  - `models/final/har_crop.pt`: backbone plus head.
+  - `models/final/har_full_head.pt`: head only.
+  - Details are in [models/final/MODEL_CARD.md](models/final/MODEL_CARD.md).
+- **Person detector** for crop mode on video. torchvision's `fasterrcnn_mobilenet_v3_large_320_fpn` was chosen by a rule written down beforehand: the fastest of three candidates with person recall of at least 0.95 ([experiments/detector_comparison.md](experiments/detector_comparison.md)). From its detections, the script takes the "prominent person": the highest score x box area among detections with score >= 0.5.
+
+## What did not work and why
+
+- **HMDB51 "stand" class (D1, D2).** The folder is the action "stand up" (people rising or crouching), not static standing: at most 2-3 of 30 sampled frames showed someone standing still. Standing look-alikes from other classes were mostly stage performers and babies. They were also sharper than the walking frames (mean Laplacian variance 525.9 vs 406.2), a cue a model could learn instead of pose.
+- **CAVIAR (D4).** A top-down lobby camera with tiny people (median box height 23 px in 384x288 frames). Its labels are walking/inactive/active, not standing/walking.
+- **Own recordings.** A pipeline for self-recorded clips was built and tested (D2, D3), with splits grouped by person and location. Recording enough clips of different people and places was not possible for this submission, so COCO stills became the primary data (D5).
+- **`crop_square` preprocessing.** A square crop around the box, with no padding, was tried and dropped. It cut into the person box much more often for standing than for walking images, which would have leaked a class-dependent cue. The counts were printed by `scripts/report_box_baselines.py` but are not recorded in `experiments/` or `docs/`.
+- **End-to-end training, protocol v1 (D7).** Twelve runs trained the head (1.23M parameters) or fine-tuned the last blocks on 167 images, choosing the checkpoint on a 42-image validation set. In all 12 runs the validation loss was lowest after epoch 1 and then rose while the training loss fell. Mean validation accuracy was 0.500-0.587, below always-standing at 0.595 ([experiments/summary.md](experiments/summary.md)). The results are kept in `experiments/results.csv` as the v1 record.
+- **Protocol change (D7).** Model selection moved from the single small validation split to 5-fold grouped cross-validation on the pooled 209 images. The model became a frozen backbone with a cross-validated linear head. The test split was not touched during any of this.
+
+## Evaluation
+
+- **Cross-validation.** This was used for every design decision. Frozen crop features reached 0.713 accuracy [0.651, 0.770] and 0.792 ROC AUC [0.731, 0.848], ahead of the box-shape baseline (0.660 accuracy) and always-standing (0.603).
+- **Test.** The test set was evaluated once, with the models frozen and a lock file (`experiments/test_eval.lock`, with timestamp and commit) that blocks a second run.
+  - The primary model reached 0.760 accuracy [0.640, 0.880], and its recall was 0.760 for both standing and walking.
+  - Crop minus full, on the same images: accuracy difference 0.020 [-0.100, 0.140]. The test cannot separate the two.
+  - The detector found a person in all 50 test images.
+  - Full per-class precision, recall, F1, confusion matrices and umbrella subsets are in [experiments/test_results.md](experiments/test_results.md) and [docs/figures/confusion_matrices.png](docs/figures/confusion_matrices.png).
+- **Plain statement:** the model did **not** clearly beat the box-shape baseline. On the test set the baseline's accuracy (0.780) is slightly higher and the model's ROC AUC (0.856 vs 0.810) slightly higher. With 50 images the confidence intervals overlap almost completely, so the test cannot separate them.
+
+## Error analysis
+
+The 12 test errors of the primary model (crop, annotated boxes) were looked at **after** the numbers were fixed. Nothing in the model or protocol was changed in response.
+
+- **6 walking images called standing:**
+  - 3 clear mid-stride walkers (on a beach, on a tennis court, a woman with a dog);
+  - 2 dark, low-contrast images;
+  - 1 ambiguous label (a baseball player holding a bat).
+- **6 standing images called walking:** people with umbrellas, a person with a suitcase, wide baseball stances, and one back view in front of a train.
+- **Patterns:**
+  - Props (umbrellas, luggage) push standing towards walking.
+  - Dark images push walking towards standing.
+  - Sport scenes appear among both kinds of error.
+  - Some labels are genuinely ambiguous.
+- **Umbrella count (small n).** 2 of the 6 standing errors have an umbrella caption, while only 5 of the 25 standing test images have one. Standing recall was 3/5 with an umbrella and 16/20 without, which is consistent with the umbrella shortcut but far too few images to confirm it.
+
+## Limitations
+
+- **A still frame cannot show motion.** Mid-stride and standing poses overlap, and a pause looks like standing.
+- **Label ceiling.** Every method lands between about 0.65 and 0.78 accuracy in cross-validation and test, including human-annotated keypoints (CV accuracy 0.675). This suggests that single stills with these labels limit what is reachable, not only the model.
+- **Weak labels.** Labels come from captions, checked by an AI-assisted first pass and a 30-image owner spot check (28/30 agreed). They were not fully hand-labelled.
+- **Shortcuts.** Umbrellas and sport scenes (tennis, baseball) are linked to the labels in this data (see Data and Error analysis).
+- **The detector has seen these images.** It was trained on COCO train2017, which contains 49 of the 50 test images, so the detector-box test row is optimistic compared with new video.
+- **Video domain** (D9, [experiments/video_domain_check.md](experiments/video_domain_check.md)). On 1,122 frames from 60 HMDB51 walk clips, walking was recognised in only 0.218 of frames (crop) and 0.206 (full).
+  - It worked best on distant, full-body people: 0.705 when the person box was under 40% of the frame height.
+  - It worked worst on close-ups: 0.153 above 70%.
+  - These clips contain only walkers, so this measures walking recall, not accuracy.
+- **Small data.** 209 training and 50 test images, so every estimate has wide intervals.
+
+## Video inference
+
+`scripts/infer_video.py` processes each frame in turn:
+1. Crop mode: detect people and keep the prominent person.
+2. Crop exactly as in training.
+3. Classify.
+4. Smooth P(walking) with an exponential moving average (alpha = 2 / (N + 1), N = 5 by default). If no person is found, the frame shows "NO PERSON" and the smoothing restarts.
+5. Draw the overlay: the box, WALKING/STANDING with the probability of the shown class in %, and FPS (rolling mean of the measured per-frame time, detector included).
+
+The output is written with H.264 (`avc1`), falling back to `mp4v`.
+
+**Measured speed on this Mac** (Apple M4; one 78-frame, 432x240 clip; per-frame time from decoded frame to prediction). Source: [experiments/video_fps.md](experiments/video_fps.md).
+
+| Mode | Device | Mean FPS |
+|---|---|---|
+| crop (detector + classifier) | MPS | 15.7 |
+| crop (detector + classifier) | CPU | 14.3 |
+| full (classifier only) | MPS | 78.5 |
+| full (classifier only) | CPU | 90.6 |
+
+The detector alone ran at 11.4 FPS on MPS and 21.4 FPS on CPU on still images ([experiments/detector_comparison.md](experiments/detector_comparison.md)).
+
+## Development process
+
+This project was built with an AI coding assistant; the author made and reviewed the data, evaluation and design decisions.
+
+## Licences and acknowledgements
+
+- **MS COCO 2017.**
+  - Annotations: CC BY 4.0 (COCO Consortium).
+  - Images: each keeps its own Flickr licence, mostly Creative Commons 2.0 variants, several of them NonCommercial. They are used here for research and education only and are not redistributed.
+  - Reference: T.-Y. Lin et al., "Microsoft COCO: Common Objects in Context", ECCV 2014.
+- **Model weights:**
+  - MobileNetV3-Large (`IMAGENET1K_V2`) and `fasterrcnn_mobilenet_v3_large_320_fpn` (`COCO_V1`) come from torchvision, which is distributed under the BSD 3-Clause licence.
+  - The ImageNet-1K pretraining data has its own terms, which are not recorded here.
+  - SHA256 checksums are in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+- **HMDB51** (evaluated and rejected for training; used only as a local video-domain diagnostic, nothing committed). Please cite: H. Kuehne, H. Jhuang, E. Garrote, T. Serre and T. Poggio. HMDB: A large video database for human motion recognition. *ICCV*, 2011.
+- **CAVIAR** (evaluated and rejected). Data from the EC Funded CAVIAR project/IST 2001 37540, found at URL: http://homepages.inf.ed.ac.uk/rbf/CAVIAR/ .
