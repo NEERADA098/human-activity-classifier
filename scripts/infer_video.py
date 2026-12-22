@@ -51,10 +51,10 @@ def main(argv: list[str] | None = None) -> None:
     log.info("video %s | mode %s | device %s | detector %s | threshold %.2f | smooth %d", args.video, args.mode,
              device.type, CHOSEN if detect_fn else "none", args.threshold, args.smooth)
     s = run_video(args.video, args.output, model, detect_fn, args.threshold, args.smooth, args.max_frames, device)
-    log.info("frames in %d | frames out %d (re-read from the output file) | mean FPS %.1f (detector + classifier) | "
+    log.info("frames in %d | frames out %d (re-read from the output file) | mean FPS %.1f (%s) | "
              "device %s | no-person frames %.1f%% | walking among classified frames %.1f%% | codec %s | output %s",
-             s.frames_in, s.frames_out, s.mean_fps, s.device, 100 * s.no_person_share, 100 * s.walking_share, s.codec,
-             args.output)
+             s.frames_in, s.frames_out, s.mean_fps, "detector + classifier" if detect_fn else "classifier only",
+             s.device, 100 * s.no_person_share, 100 * s.walking_share, s.codec, args.output)
     if s.frames_out != s.frames_in:
         raise SystemExit(f"output has {s.frames_out} frames, expected {s.frames_in}")
 
