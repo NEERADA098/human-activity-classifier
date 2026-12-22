@@ -58,6 +58,7 @@ Short log of project decisions: what was decided, why, and the evidence. Newest 
   - B: umbrella at most 25% of walking, at most 3 tennis-court images: walking 108 [97], standing 151.
   - C: no caps: walking 117, standing 151.
 - W091 and W109 (same photo series) are both walking keepers without umbrella or tennis captions, so no option drops either; they end up in the same split only if the hold-out treats them as one group.
+- Owner decision (2026-12-22): split option B is used: umbrella images capped at 25% of walking, at most 3 tennis-court images, test set 25 images per class.
 
 ## D7. Protocol v2: model selection by 5-fold cross-validation on train+val (2026-12-22, owner-approved)
 
