@@ -211,20 +211,25 @@ The output is written with H.264 (`avc1`), falling back to `mp4v`.
 
 The detector alone ran at 11.4 FPS on MPS and 21.4 FPS on CPU on still images ([experiments/detector_comparison.md](experiments/detector_comparison.md)).
 
-On the author's demo clip (1088x720, 1720 frames, MPS) the mean speed was **16.9 FPS in crop mode** (detector + classifier) and **68.7 FPS in full mode** (classifier only). Source: [experiments/demo_run.md](experiments/demo_run.md).
+**Demo: two takes by the author (qualitative single-clip checks, not an evaluation).**
+Both takes are reported regardless of outcome. No threshold or setting was changed between them: crop mode, smoothing 5, threshold 0.50, MPS. Sources: [experiments/demo_run.md](experiments/demo_run.md) (take 1) and [experiments/demo2_run.md](experiments/demo2_run.md) (take 2, which also records both box heights).
 
-**Demo (a qualitative check on a single clip, not an evaluation).**
-- **The clip.** The author recorded a 57-second clip indoors: standing still facing the camera, and walking across the room.
-- **The result was bad.**
-  - The primary model (crop mode, smoothing 5) labelled every one of the 1,720 frames STANDING. The per-second mean confidence of the shown label was 0.82-0.99.
-  - That includes the parts where the author is clearly walking.
-  - Full mode also labelled no frame as walking.
-  - The detector found the person in all but 1 frame.
-- **Interpretation.**
-  - The standing parts were right, but the demo shows the model failing to recognise walking on this video. This is consistent with the low walking rate on HMDB51 clips (see [Limitations](#limitations)).
-  - A long kurta covering the legs may contribute, but that is an observation, not a tested cause.
-  - Nothing in the model was changed in response.
-- **Files.** The clip and the annotated outputs are not committed.
+| | Take 1 | Take 2 |
+|---|---|---|
+| Clip | 57.35 s, 1088x720, 1,720 frames | 42.70 s, 1088x720, 1,280 frames |
+| Author's description | filmed close to the camera, slow steps | about 4-5 m from the camera, brisk walking, loose kurti and pants |
+| Median person box height / frame height | 0.887 (IQR 0.848-0.941) | 0.911 (IQR 0.867-0.976) |
+| Frames labelled WALKING, crop mode | 0 of 1,720 | 0 of 1,280 |
+| Frames labelled WALKING, full mode | 0 of 1,720 | 0 of 1,280 |
+| Frames with no person detected | 0.1% | 18.1% |
+| Per-second mean confidence (STANDING) | 0.82-0.99 | 0.88-0.98 |
+| Mean FPS, crop mode (detector + classifier) | 16.9 | 17.5 |
+| Mean FPS, full mode (classifier only) | 68.7 | 69.1 |
+
+- **What the timelines showed.** Both results were bad for walking: every frame with a person was labelled STANDING, in every second of both takes, including the seconds where the author walks. In take 2 the no-person frames fall mainly in seconds 0-3 and 20-23 (none of the frames in seconds 0-2 and 21-22 had a detected person).
+- **Box height.** The measured box in take 2 was not smaller than in take 1: in both takes the detected person spans most of the frame height. Both are larger than most HMDB51 frames in the video-domain check, where the box was under 40% of frame height in 70.5% of frames ([experiments/video_domain_check.md](experiments/video_domain_check.md)).
+- **Interpretation.** The standing parts were right, but on these two clips the model did not recognise walking. This is consistent with the low walking rate on HMDB51 clips (see [Limitations](#limitations)). Two clips cannot show why; no cause was tested.
+- **Files.** The clips and the annotated outputs are not committed.
 
 ## Development process
 
