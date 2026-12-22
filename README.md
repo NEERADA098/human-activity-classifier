@@ -14,8 +14,9 @@ A binary image classifier that labels a person as **standing** or **walking**, p
 8. [Error analysis](#error-analysis)
 9. [Limitations](#limitations)
 10. [Video inference](#video-inference)
-11. [Development process](#development-process)
-12. [Licences and acknowledgements](#licences-and-acknowledgements)
+11. [Efficiency](#efficiency)
+12. [Development process](#development-process)
+13. [Licences and acknowledgements](#licences-and-acknowledgements)
 
 A shorter technical write-up is in [docs/REPORT.md](docs/REPORT.md). Every decision, with its evidence, is logged in [docs/DECISIONS.md](docs/DECISIONS.md) (D1-D9).
 
@@ -124,6 +125,8 @@ On first use, torchvision downloads the pretrained weights into its cache: the d
 12. `check_video_domain.py`: needs local HMDB51 walk clips; writes `experiments/video_domain_check.md`.
 13. `evaluate_test.py`: refuses to run because `experiments/test_eval.lock` exists. The test set has been used once.
 14. `make_architecture_figure.py`: writes `docs/figures/architecture.png`.
+15. `verify_test_metrics.py`: recomputes the test metrics from `experiments/test_predictions.csv` and compares them with `experiments/test_results.md`.
+16. `measure_efficiency.py --video <clip>`: writes `experiments/efficiency.md`.
 
 ## Method
 
@@ -231,6 +234,23 @@ Both takes are reported regardless of outcome. No threshold or setting was chang
 - **Box height.** The measured box in take 2 was not smaller than in take 1: in both takes the detected person spans most of the frame height. Both are larger than most HMDB51 frames in the video-domain check, where the box was under 40% of frame height in 70.5% of frames ([experiments/video_domain_check.md](experiments/video_domain_check.md)).
 - **Interpretation.** The standing parts were right, but on these two clips the model did not recognise walking. This is consistent with the low walking rate on HMDB51 clips (see [Limitations](#limitations)). Two clips cannot show why; no cause was tested.
 - **Files.** The clips and the annotated outputs are not committed.
+
+## Efficiency
+
+Measured by `scripts/measure_efficiency.py` on this Mac (Apple M4), on 100 frames of the author's take 1 clip (1088x720) after 10 warm-up frames, batch of 1. Full table, definitions and caveats: [experiments/efficiency.md](experiments/efficiency.md).
+
+| Per-frame latency, mean / p95 (ms) | MPS | CPU |
+|---|---|---|
+| Detector alone | 44.1 / 56.4 | 50.4 / 52.3 |
+| Classifier alone, crop mode | 12.7 / 13.3 | 11.2 / 12.1 |
+| Classifier alone, full mode | 15.8 / 18.0 | 13.3 / 14.1 |
+| Full crop pipeline (detector + classifier + smoothing) | 59.5 / 66.6 | 64.4 / 71.9 |
+
+- **The detector dominates.** It takes about three quarters of the crop pipeline's time. The pipeline runs at about 15-17 FPS on either device (MPS 16.8, CPU 15.5). p95 is the time within which 95% of frames finished.
+- **Parameters.** The classifier has 2,972,913 parameters, of which only the 961 in the linear head were trained in this project; the detector has 19,386,354 and was not retrained.
+- **Files.** `models/final/har_crop.pt` is 11.53 MiB; `har_full_head.pt` is 0.01 MiB, but full mode also needs the 21.11 MiB torchvision backbone weights. The detector weights are 74.24 MiB.
+- **Memory.** Peak process memory (RSS) was 1,275 MiB with MPS and 1,175 MiB on CPU, of which about 312-315 MiB is Python and the libraries alone.
+- **Variation.** Numbers vary between runs: a previous run of the same script gave 64.7 ms instead of 59.5 ms for the MPS pipeline.
 
 ## Development process
 
