@@ -1,4 +1,7 @@
-"""Frame-by-frame video inference with overlay (D8): detector -> prominent person -> crop -> classifier -> smoothing."""
+"""Frame-by-frame video inference with overlay (D8): detector -> prominent person -> crop -> classifier -> smoothing.
+
+Optional motion cue (D10, `motion=True`, crop mode only): the shown label is the fused decision (image OR motion).
+"""
 from __future__ import annotations
 
 import logging
@@ -15,6 +18,7 @@ from PIL import Image
 
 from har.detect import Box, detect_persons, prominent, rgb_to_tensor, xyxy_to_xywh
 from har.infer import HarClassifier
+from har.motion import MotionEstimator, fused_walking
 from har.preprocess import preprocess
 
 log = logging.getLogger(__name__)
@@ -73,8 +77,8 @@ def _text(frame: np.ndarray, text: str, org: tuple[int, int], colour: tuple[int,
 
 
 def draw_overlay(frame: np.ndarray, box: Box | None, label: str | None, conf: float | None, fps: float,
-                 show_box: bool) -> None:
-    """Draw in place: person box, label with confidence (%), or NO PERSON; FPS in the top-right corner."""
+                 show_box: bool, extra: str | None = None) -> None:
+    """Draw in place: person box, label with confidence (%) or NO PERSON, an optional second line; FPS top right."""
     scale = max(0.5, frame.shape[0] / 720)
     if label is None:
         _text(frame, "NO PERSON", (10, int(30 * scale) + 10), NONE_COLOUR, scale)
@@ -83,7 +87,10 @@ def draw_overlay(frame: np.ndarray, box: Box | None, label: str | None, conf: fl
         if show_box and box is not None:
             x1, y1, x2, y2 = (int(round(v)) for v in box)
             cv2.rectangle(frame, (x1, y1), (x2, y2), colour, max(2, int(2 * scale)))
-        _text(frame, f"{label} {100 * conf:.0f}%", (10, int(30 * scale) + 10), colour, scale)  # type: ignore[operator]
+        text = label if conf is None else f"{label} {100 * conf:.0f}%"
+        _text(frame, text, (10, int(30 * scale) + 10), colour, scale)
+    if extra:
+        _text(frame, extra, (10, int(70 * scale) + 10), (255, 255, 255), scale * 0.6)
     fps_text = f"FPS {fps:.1f}"
     (w, _), _ = cv2.getTextSize(fps_text, cv2.FONT_HERSHEY_SIMPLEX, scale * 0.8, 2)
     _text(frame, fps_text, (frame.shape[1] - w - 14, int(30 * scale) + 10), (255, 255, 255), scale * 0.8)
@@ -93,8 +100,13 @@ def draw_overlay(frame: np.ndarray, box: Box | None, label: str | None, conf: fl
 class FrameResult:
     index: int
     box: Box | None
-    label: str | None  # "WALKING", "STANDING" or None (no person)
-    conf: float | None  # probability of the shown label (smoothed)
+    label: str | None  # shown label: "WALKING", "STANDING" or None (no person); fused decision when motion is on
+    conf: float | None  # image model's smoothed probability of the shown label; None when motion is on
+    p_walk: float | None = None  # image model's smoothed P(walking); None without a person
+    speed: float | None = None  # motion cue, body-heights per second (None: motion off or undefined)
+    scale_rate: float | None = None  # motion cue, per second
+    image_walk: bool | None = None  # variant (a); None without a person
+    motion_walk: bool | None = None  # variant (b); None without a person or with motion off
 
 
 @dataclass
@@ -111,12 +123,19 @@ class VideoSummary:
 
 
 @torch.no_grad()
-def run_video(video: Path, output: Path, model: HarClassifier, detect_fn: DetectFn | None, threshold: float = 0.5,
-              smooth: int = 5, max_frames: int | None = None, device: torch.device = torch.device("cpu")) -> VideoSummary:
-    """Annotate `video` into `output`. Crop mode needs detect_fn; full mode passes None (no detector)."""
+def run_video(video: Path, output: Path | None, model: HarClassifier, detect_fn: DetectFn | None,
+              threshold: float = 0.5, smooth: int = 5, max_frames: int | None = None,
+              device: torch.device = torch.device("cpu"), motion: bool = False) -> VideoSummary:
+    """Annotate `video` into `output` (None: no video is written, frames_out = 0).
+
+    Crop mode needs detect_fn; full mode passes None (no detector). motion=True (crop mode only) adds the D10 motion
+    cue and shows the fused decision (image OR motion).
+    """
     mode = model.config["mode"]
     if mode == "crop" and detect_fn is None:
         raise ValueError("crop mode needs a person detector")
+    if motion and mode != "crop":
+        raise ValueError("the motion cue needs person boxes: use crop mode")
     cap = cv2.VideoCapture(str(video))
     if not cap.isOpened():
         raise FileNotFoundError(f"cannot open video {video}")
@@ -128,6 +147,7 @@ def run_video(video: Path, output: Path, model: HarClassifier, detect_fn: Detect
     frames: list[FrameResult] = []
     model = model.to(device).eval()
     smoother = Smoother(smooth)
+    mover = MotionEstimator(fps_in) if motion else None
     times: deque[float] = deque(maxlen=FPS_WINDOW)
     all_times: list[float] = []
     n_in = no_person = walking = 0
@@ -136,13 +156,15 @@ def run_video(video: Path, output: Path, model: HarClassifier, detect_fn: Detect
             ok, frame = cap.read()
             if not ok:
                 break
-            if writer is None:
+            if writer is None and output is not None:
                 writer, codec = open_writer(output, fps_in, (frame.shape[1], frame.shape[0]))
             n_in += 1
             t0 = time.perf_counter()
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             box = detect_fn(rgb) if mode == "crop" else None  # type: ignore[misc]
-            label = conf = None
+            reading = mover.update(box) if mover else None
+            label = conf = p = None
+            image_walk = motion_walk = None
             if mode == "crop" and box is None:
                 smoother.reset()
                 no_person += 1
@@ -150,22 +172,38 @@ def run_video(video: Path, output: Path, model: HarClassifier, detect_fn: Detect
                 x = preprocess(Image.fromarray(rgb), xyxy_to_xywh(box) if box else None, mode,
                                model.config["margin"])
                 p = smoother.update(float(model(x.unsqueeze(0).to(device))[0]))
-                walk = p > threshold
+                image_walk = p > threshold
+                if reading is not None:
+                    motion_walk = reading.walking
+                    walk = fused_walking(reading.walking, p, threshold)
+                else:
+                    walk = image_walk
                 walking += walk
-                label, conf = ("WALKING", p) if walk else ("STANDING", 1 - p)
+                label = "WALKING" if walk else "STANDING"
+                if reading is None:
+                    conf = p if walk else 1 - p
             dt = time.perf_counter() - t0
             times.append(dt)
             all_times.append(dt)
-            draw_overlay(frame, box, label, conf, len(times) / sum(times), show_box=mode == "crop")
-            writer.write(frame)
-            frames.append(FrameResult(n_in - 1, box, label, conf))
+            if writer is not None:
+                extra = None
+                if reading is not None:
+                    sp = "n/a" if reading.speed is None else f"{reading.speed:.2f}"
+                    sc = "n/a" if reading.scale_rate is None else f"{reading.scale_rate:.2f}"
+                    pw = "" if p is None else f" | image P(walk) {p:.2f}"
+                    extra = f"mode fused (image OR motion) | speed {sp} body-h/s | scale {sc}/s{pw}"
+                draw_overlay(frame, box, label, conf, len(times) / sum(times), show_box=mode == "crop", extra=extra)
+                writer.write(frame)
+            frames.append(FrameResult(n_in - 1, box, label, conf, p,
+                                      reading.speed if reading else None, reading.scale_rate if reading else None,
+                                      image_walk, motion_walk))
     finally:
         cap.release()
         if writer is not None:
             writer.release()
-    if writer is None:
+    if n_in == 0:
         raise ValueError(f"no frames could be read from {video}")
-    n_out = count_frames(output)
+    n_out = count_frames(output) if output is not None else 0
     classified = n_in - no_person
     return VideoSummary(frames_in=n_in, frames_out=n_out,
                         mean_fps=len(all_times) / sum(all_times) if all_times else 0.0, device=device.type,
