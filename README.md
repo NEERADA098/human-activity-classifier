@@ -211,6 +211,21 @@ The output is written with H.264 (`avc1`), falling back to `mp4v`.
 
 The detector alone ran at 11.4 FPS on MPS and 21.4 FPS on CPU on still images ([experiments/detector_comparison.md](experiments/detector_comparison.md)).
 
+On the author's demo clip (1088x720, 1720 frames, MPS) the mean speed was **16.9 FPS in crop mode** (detector + classifier) and **68.7 FPS in full mode** (classifier only). Source: [experiments/demo_run.md](experiments/demo_run.md).
+
+**Demo (a qualitative check on a single clip, not an evaluation).**
+- **The clip.** The author recorded a 57-second clip indoors: standing still facing the camera, and walking across the room.
+- **The result was bad.**
+  - The primary model (crop mode, smoothing 5) labelled every one of the 1,720 frames STANDING. The per-second mean confidence of the shown label was 0.82-0.99.
+  - That includes the parts where the author is clearly walking.
+  - Full mode also labelled no frame as walking.
+  - The detector found the person in all but 1 frame.
+- **Interpretation.**
+  - The standing parts were right, but the demo shows the model failing to recognise walking on this video. This is consistent with the low walking rate on HMDB51 clips (see [Limitations](#limitations)).
+  - A long kurta covering the legs may contribute, but that is an observation, not a tested cause.
+  - Nothing in the model was changed in response.
+- **Files.** The clip and the annotated outputs are not committed.
+
 ## Development process
 
 This project was built with an AI coding assistant; the author made and reviewed the data, evaluation and design decisions.
